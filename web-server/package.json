@@ -1,0 +1,10 @@
+{
+  "name": "farmnav-web-server",
+  "version": "1.0.0",
+  "description": "農地排程導航 — 網頁管理後台與 Android App 即時同步伺服器",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs"
+  }
+}

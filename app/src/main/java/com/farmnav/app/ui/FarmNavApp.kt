@@ -1,0 +1,299 @@
+package com.farmnav.app.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Agriculture
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.farmnav.app.ui.auth.LoginScreen
+import com.farmnav.app.ui.components.PickupAlertBannerStack
+import com.farmnav.app.ui.fields.FieldDetailScreen
+import com.farmnav.app.ui.fields.FieldEditorScreen
+import com.farmnav.app.ui.fields.FieldsListScreen
+import com.farmnav.app.ui.map.MapOverviewScreen
+import com.farmnav.app.ui.schedule.ScheduleScreen
+import com.farmnav.app.ui.team.TeamSimScreen
+import java.time.LocalDate
+
+private enum class MainTab(
+    val route: String,
+    val maintainerLabel: String,
+    val userLabel: String,
+    val maintainerIcon: ImageVector,
+    val userIcon: ImageVector
+) {
+    MAP("tab_map", "衛星地圖", "地圖", Icons.Default.Map, Icons.Default.Map),
+    SCHEDULE("tab_schedule", "排程管理", "今天工作", Icons.Default.Assignment, Icons.Default.Assignment),
+    FIELDS("tab_fields", "農地資料", "農地", Icons.Default.Agriculture, Icons.Default.Agriculture),
+    TEAM("tab_team", "團隊設定", "設定", Icons.Default.Groups, Icons.Default.Settings)
+}
+
+@Composable
+fun FarmNavApp(viewModel: FarmNavViewModel) {
+    val navController = rememberNavController()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    if (uiState.authSession == null) {
+        LoginScreen(
+            initialServerUrl = uiState.syncStatus.serverUrl,
+            initialSyncEnabled = uiState.syncStatus.enabled,
+            errorMessage = uiState.loginError,
+            isLoading = uiState.isLoggingIn,
+            onLogin = { user, pass, url, enableSync ->
+                viewModel.login(user, pass, url, enableSync)
+            }
+        )
+        return
+    }
+
+    // 一般使用者精簡為 3 顆超大底部按鈕（地圖 / 今天工作 / 設定）；維護者保留完整 4 頁籤
+    val visibleTabs = remember(uiState.isMaintainer) {
+        if (uiState.isMaintainer) {
+            listOf(MainTab.MAP, MainTab.SCHEDULE, MainTab.FIELDS, MainTab.TEAM)
+        } else {
+            listOf(MainTab.MAP, MainTab.SCHEDULE, MainTab.TEAM)
+        }
+    }
+
+    LaunchedEffect(uiState.statusMessage) {
+        val msg = uiState.statusMessage
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusMessage()
+        }
+    }
+
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = navBackStackEntry?.destination?.route
+    val showBottomBar = MainTab.entries.any { it.route == currentRoute }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (showBottomBar) {
+                NavigationBar {
+                    visibleTabs.forEach { tab ->
+                        val selected = currentRoute == tab.route
+                        val label = if (uiState.isMaintainer) tab.maintainerLabel else tab.userLabel
+                        val icon = if (uiState.isMaintainer) tab.maintainerIcon else tab.userIcon
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = label,
+                                    fontSize = if (uiState.isMaintainer) 14.sp else 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            // 全域常駐「同組呼叫載穀」兩段式超大警示橫幅＋語音靜音切換
+            if (showBottomBar) {
+                PickupAlertBannerStack(
+                    activePickups = uiState.activePickups,
+                    voiceEnabled = uiState.voiceAlertEnabled,
+                    onToggleVoice = { viewModel.setVoiceAlertEnabled(it) },
+                    onAcceptAndNavigate = { banner ->
+                        viewModel.acceptGrainPickup(banner.request.id)
+                    },
+                    onCompletePickup = { reqId ->
+                        viewModel.completeGrainPickup(reqId)
+                    }
+                )
+            }
+
+            NavHost(
+                navController = navController,
+                startDestination = MainTab.MAP.route,
+                modifier = Modifier.weight(1f)
+            ) {
+                composable(MainTab.MAP.route) {
+                    MapOverviewScreen(
+                        uiState = uiState,
+                        onQuickRecordField = {
+                            navController.navigate("field_editor?autoGps=true")
+                        },
+                        onOpenFieldDetail = { fid ->
+                            navController.navigate("field_detail/$fid")
+                        },
+                        onRequestGrainPickup = { taskId, fid, urgency ->
+                            viewModel.requestGrainPickup(taskId, fid, urgency = urgency)
+                        }
+                    )
+                }
+
+                composable(MainTab.SCHEDULE.route) {
+                    ScheduleScreen(
+                        uiState = uiState,
+                        onShiftDate = { viewModel.shiftDate(it) },
+                        onSelectToday = { viewModel.selectDate(LocalDate.now()) },
+                        onFilterWorkType = { viewModel.setWorkTypeFilter(it) },
+                        onFilterGroup = { viewModel.setGroupFilter(it) },
+                        onSortByDistance = { viewModel.sortScheduleByDistance() },
+                        onMoveTask = { from, to -> viewModel.moveTask(from, to) },
+                        onUpdateTaskStatus = { tid, status -> viewModel.updateTaskStatus(tid, status) },
+                        onDeleteTask = { viewModel.deleteTask(it) },
+                        onRequestPickup = { tid, fid, urgency ->
+                            viewModel.requestGrainPickup(tid, fid, urgency = urgency)
+                        },
+                        onAddTasks = { ids, season, workType, groupId ->
+                            viewModel.addFieldsToSchedule(
+                                fieldIds = ids,
+                                date = uiState.selectedDate,
+                                cropSeason = season,
+                                workType = workType,
+                                groupId = groupId
+                            )
+                        },
+                        onOpenFieldDetail = { fid ->
+                            navController.navigate("field_detail/$fid")
+                        },
+                        onAnnounceSpeech = { msg -> viewModel.announceSpeech(msg) }
+                    )
+                }
+
+                composable(MainTab.FIELDS.route) {
+                    FieldsListScreen(
+                        landowners = uiState.landowners,
+                        fields = uiState.fields,
+                        isMaintainer = uiState.isMaintainer,
+                        onAddField = {
+                            navController.navigate("field_editor?autoGps=true")
+                        },
+                        onAddFieldForLandowner = { ownerId ->
+                            navController.navigate("field_editor?autoGps=true&landownerId=$ownerId")
+                        },
+                        onSaveLandowner = { id, name, phone ->
+                            viewModel.saveLandowner(id, name, phone)
+                        },
+                        onDeleteLandowner = { id ->
+                            viewModel.deleteLandowner(id)
+                        },
+                        onOpenFieldDetail = { fid ->
+                            navController.navigate("field_detail/$fid")
+                        }
+                    )
+                }
+
+                composable(MainTab.TEAM.route) {
+                    TeamSimScreen(
+                        uiState = uiState,
+                        onLogout = { viewModel.logout() },
+                        onToggleVoiceAlert = { viewModel.setVoiceAlertEnabled(it) },
+                        onTestVoice = { viewModel.testVoiceAnnouncement() },
+                        onSaveSelfProfile = { name, role, sharing ->
+                            viewModel.updateSelfVehicleProfile(name, role, sharing)
+                        },
+                        onConfigureWebSync = { enabled, url ->
+                            viewModel.configureWebSync(enabled, url)
+                        },
+                        onSyncNow = { viewModel.syncNow() },
+                        onToggleSimMoving = { viewModel.toggleSimulatedVehicleMovement(it) },
+                        onTriggerSimulatedPickup = { viewModel.triggerSimulatedPickup() },
+                        onResetDemoData = { viewModel.resetTaiwanDemoData() }
+                    )
+                }
+
+                composable(
+                    route = "field_detail/{fieldId}",
+                    arguments = listOf(navArgument("fieldId") { type = NavType.StringType })
+                ) { entry ->
+                    val fieldId = entry.arguments?.getString("fieldId") ?: return@composable
+                    FieldDetailScreen(
+                        fieldId = fieldId,
+                        isMaintainer = uiState.isMaintainer,
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() },
+                        onEdit = { fid -> navController.navigate("field_editor?fieldId=$fid&autoGps=false") }
+                    )
+                }
+
+                composable(
+                    route = "field_editor?fieldId={fieldId}&autoGps={autoGps}&landownerId={landownerId}",
+                    arguments = listOf(
+                        navArgument("fieldId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        },
+                        navArgument("autoGps") {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
+                        navArgument("landownerId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        }
+                    )
+                ) { entry ->
+                    val fieldId = entry.arguments?.getString("fieldId")
+                    val autoGps = entry.arguments?.getBoolean("autoGps") ?: false
+                    val landownerId = entry.arguments?.getString("landownerId")
+                    FieldEditorScreen(
+                        fieldId = fieldId,
+                        autoGrabGpsOnOpen = autoGps,
+                        initialLandownerId = landownerId,
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+        }
+    }
+}

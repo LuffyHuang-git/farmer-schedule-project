@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>農地排程導航 — 網頁管理與調度後台</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 全螢幕帳號登入畫面 -->
+  <div id="loginOverlay" class="login-overlay">
+    <div class="login-card">
+      <div class="login-header">
+        <span class="brand-icon" style="font-size:38px;">🌾</span>
+        <h2>農地排程導航系統登入</h2>
+        <p>維護者可編輯農地、排程與成員帳號；一般使用者專注現場導航與進度回報</p>
+      </div>
+      <form id="loginForm" class="form-grid">
+        <label>
+          帳號
+          <input type="text" id="loginUsername" class="input" required autocomplete="username" placeholder="請輸入帳號" />
+        </label>
+        <label>
+          密碼
+          <input type="password" id="loginPassword" class="input" required autocomplete="current-password" placeholder="請輸入密碼" />
+        </label>
+        <div id="loginErrorBox" class="note-box hidden"></div>
+        <button type="submit" class="btn btn-primary" style="padding:11px; font-size:15px;">🔐 登入系統</button>
+      </form>
+      <div class="quick-login-box">
+        <span class="hint-small">快速填入預設測試帳號：</span>
+        <div class="item-actions" style="margin-top:6px;">
+          <button type="button" class="btn btn-sm btn-outline" id="btnFillAdmin">👑 維護者 (admin)</button>
+          <button type="button" class="btn btn-sm btn-outline" id="btnFillDriver">🚜 一般使用者 (driver)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🌾</span>
+      <div>
+        <h1>農地排程導航 — 網頁調度與編輯後台</h1>
+        <p class="subtitle">與 Android App 雙向即時同步 • 大螢幕畫田框、排程、調度載穀車</p>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="user-pill hidden" id="currentUserPill">
+        <span id="currentUserBadge" class="badge badge-amber">維護者</span>
+        <span id="currentUserName">--</span>
+      </div>
+      <div class="sync-pill" id="syncStatusPill">
+        <span class="dot"></span>
+        <span id="syncStatusText">連線中...</span>
+      </div>
+      <button class="btn btn-outline btn-sm" id="btnShowConnectInfo">☁️ 雲端同步狀態</button>
+      <button class="btn btn-outline btn-sm" id="btnOpenBackupModal">📥 匯出 Excel／備份</button>
+      <button class="btn btn-outline btn-sm hidden" id="btnLogout">登出</button>
+    </div>
+  </header>
+
+  <!-- 全域緊急「呼叫載穀」即時橫幅 -->
+  <section id="pickupBannerContainer" class="pickup-banner-container hidden"></section>
+
+  <main class="workspace">
+    <!-- 左側管理與編輯欄 -->
+    <aside class="sidebar">
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="fields">🚜 農地資料</button>
+        <button class="tab-btn" data-tab="schedule">📅 日期排程</button>
+        <button class="tab-btn" data-tab="team">🚛 團隊與帳號</button>
+      </nav>
+
+      <!-- 頁籤 1：農地管理與編輯 -->
+      <section class="tab-panel active" id="panel-fields">
+        <div class="panel-toolbar wrap">
+          <input type="text" id="fieldSearchInput" class="input" style="flex:1; min-width:160px;" placeholder="搜尋地主、田名、電話或備註..." />
+          <button class="btn btn-outline btn-sm" id="btnToggleFieldView">👤 依地主分類</button>
+          <button class="btn btn-secondary btn-sm maintainer-only" id="btnNewLandowner">＋ 新地主</button>
+          <button class="btn btn-primary btn-sm maintainer-only" id="btnNewField">＋ 新增農地</button>
+        </div>
+
+        <!-- 維護者：極簡地主主檔編輯卡（只記姓名＋電話） -->
+        <div id="landownerEditorCard" class="editor-card hidden">
+          <div class="editor-header">
+            <h3 id="landownerEditorTitle">新增地主</h3>
+            <button class="btn-icon" id="btnCloseLandownerEditor">✕</button>
+          </div>
+          <form id="landownerForm" class="form-grid">
+            <input type="hidden" id="editLandownerId" />
+            <div class="form-row-2">
+              <label>
+                地主姓名 *
+                <input type="text" id="editLandownerName" class="input" required placeholder="例如：林阿伯" />
+              </label>
+              <label>
+                聯絡電話
+                <input type="text" id="editLandownerPhone" class="input" placeholder="0912-345-678" />
+              </label>
+            </div>
+            <div class="editor-actions">
+              <button type="submit" class="btn btn-primary">💾 儲存地主（同步名下農地）</button>
+              <button type="button" class="btn btn-danger-outline hidden" id="btnDeleteLandowner">刪除地主</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 一般使用者唯讀農地詳情卡 -->
+        <div id="fieldReadOnlyCard" class="editor-card hidden">
+          <div class="editor-header">
+            <h3 id="roFieldTitle">農地詳情（唯讀）</h3>
+            <button class="btn-icon" id="btnCloseReadOnly" title="關閉">✕</button>
+          </div>
+          <div id="roFieldBody" class="form-grid" style="font-size:14px;"></div>
+        </div>
+
+        <!-- 農地編輯表單（預設收合，點新增或點農地展開） -->
+        <div id="fieldEditorCard" class="editor-card hidden">
+          <div class="editor-header">
+            <h3 id="editorTitle">編輯農地</h3>
+            <button class="btn-icon" id="btnCloseEditor" title="關閉編輯">✕</button>
+          </div>
+
+          <form id="fieldForm" class="form-grid">
+            <input type="hidden" id="editFieldId" />
+            <label>
+              選擇既有地主（自動帶入姓名與電話）
+              <select id="editFieldLandownerSelect" class="input">
+                <option value="">＋ 直接填寫新地主／未分類</option>
+              </select>
+            </label>
+            <label>
+              田區名稱／俗稱 *
+              <input type="text" id="editFieldName" class="input" required placeholder="例如：林阿伯-1 或 大圳旁三角田" />
+            </label>
+            <div class="form-row-2">
+              <label>
+                農友／地主姓名
+                <input type="text" id="editOwnerName" class="input" placeholder="林阿伯" />
+              </label>
+              <label>
+                聯絡電話
+                <input type="text" id="editOwnerPhone" class="input" placeholder="0912-345-678" />
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label>
+                出入口緯度 (Lat)
+                <input type="number" step="0.000001" id="editEntryLat" class="input" required />
+              </label>
+              <label>
+                出入口經度 (Lng)
+                <input type="number" step="0.000001" id="editEntryLng" class="input" required />
+              </label>
+            </div>
+            <div class="form-row-2">
+              <label>
+                面積（分）
+                <input type="number" step="0.01" id="editAreaFen" class="input" placeholder="自動或手填" />
+              </label>
+              <div class="area-hint">
+                <span class="hint-label">換算甲數 / 外框狀態</span>
+                <strong id="editAreaPreview">尚未繪製外框</strong>
+              </div>
+            </div>
+
+            <div class="map-draw-tools">
+              <button type="button" class="btn btn-sm btn-secondary" id="btnModeEntry">📍 地圖點選設出入口</button>
+              <button type="button" class="btn btn-sm btn-secondary" id="btnModePolygon">✏️ 地圖點選畫田框</button>
+              <button type="button" class="btn btn-sm btn-outline" id="btnUndoVertex">↩ 退回一點</button>
+              <button type="button" class="btn btn-sm btn-danger-outline" id="btnClearPolygon">🗑 清除外框</button>
+            </div>
+
+            <label>
+              田區路況與現場備註（易陷車、窄入口、水溝／電線桿提醒）
+              <textarea id="editFieldNotes" class="input" rows="3" placeholder="輸入給割稻手與載稻車的現場注意事項..."></textarea>
+            </label>
+
+            <div class="photo-editor-block">
+              <div class="item-header">
+                <span style="font-size:13px; font-weight:700; color:#15803d;">📷 現場照片（手機與網頁雙向同步）</span>
+                <button type="button" class="btn btn-sm btn-outline" id="btnUploadFieldPhoto">＋ 上傳照片</button>
+                <input type="file" id="fieldPhotoUploadInput" accept="image/*" multiple class="hidden" />
+              </div>
+              <div id="editFieldPhotoGallery" class="photo-grid"></div>
+            </div>
+
+            <div class="editor-actions" style="flex-wrap:wrap;">
+              <button type="submit" class="btn btn-primary">💾 儲存並同步</button>
+              <button type="button" class="btn btn-secondary" id="btnSaveAndNextField">＋ 存檔並記同地主下一塊</button>
+              <button type="button" class="btn btn-danger-outline hidden" id="btnDeleteField">刪除農地</button>
+            </div>
+          </form>
+
+          <div id="fieldHistorySection" class="history-section hidden">
+            <h4>📜 此農地歷史期作紀錄</h4>
+            <div id="fieldHistoryList" class="history-list"></div>
+          </div>
+        </div>
+
+        <div id="fieldList" class="card-list"></div>
+      </section>
+
+      <!-- 頁籤 2：日期排程調度 -->
+      <section class="tab-panel" id="panel-schedule">
+        <div class="date-bar">
+          <button class="btn btn-outline btn-sm" id="btnPrevDay">◀ 前一天</button>
+          <input type="date" id="scheduleDateInput" class="input date-input" />
+          <button class="btn btn-outline btn-sm" id="btnNextDay">後一天 ▶</button>
+          <button class="btn btn-outline btn-sm" id="btnToday">今天</button>
+        </div>
+
+        <div class="panel-toolbar wrap">
+          <select id="groupFilterSelect" class="input select-sm maintainer-only">
+            <option value="ALL">全部組別</option>
+          </select>
+          <select id="workTypeFilter" class="input select-sm">
+            <option value="ALL">全部作業</option>
+            <option value="HARVEST">割稻</option>
+            <option value="TILLING">耕田／打田</option>
+            <option value="OTHER">其他農務</option>
+          </select>
+          <button class="btn btn-outline btn-sm maintainer-only" id="btnSortDistance">🧭 由近到遠排序</button>
+          <button class="btn btn-primary btn-sm maintainer-only" id="btnOpenBatchAdd">＋ 批次加入農地</button>
+        </div>
+
+        <div id="scheduleList" class="card-list"></div>
+      </section>
+
+      <!-- 頁籤 3：團隊車輛與帳號管理 -->
+      <section class="tab-panel" id="panel-team">
+        <div class="panel-toolbar wrap maintainer-only">
+          <button class="btn btn-primary btn-sm" id="btnAddVehicle">＋ 新增團隊車輛</button>
+          <button class="btn btn-secondary btn-sm" id="btnSimStep">▶ 模擬農機移動一步</button>
+          <button class="btn btn-danger-outline btn-sm" id="btnResetDemo">↺ 重設雲林範例資料</button>
+        </div>
+
+        <!-- 維護者專屬：作業群組管理（割稻機＋運穀車搭檔分組） -->
+        <div id="groupManagementSection" class="maintainer-only" style="display:flex; flex-direction:column; gap:8px;">
+          <div class="item-header">
+            <h4 class="section-heading" style="margin:0;">🏷️ 作業群組管理（搭檔分組＆專屬路線色）</h4>
+            <button class="btn btn-primary btn-sm" id="btnAddGroup">＋ 新增群組</button>
+          </div>
+          <div id="groupEditorCard" class="editor-card hidden">
+            <div class="editor-header">
+              <h3 id="groupEditorTitle">新增作業群組</h3>
+              <button class="btn-icon" id="btnCloseGroupEditor">✕</button>
+            </div>
+            <form id="groupForm" class="form-grid">
+              <input type="hidden" id="editGroupId" />
+              <div class="form-row-2">
+                <label>
+                  群組名稱 *
+                  <input type="text" id="editGroupName" class="input" required placeholder="例如：第一組" />
+                </label>
+                <label>
+                  地圖路線代表色
+                  <input type="color" id="editGroupColor" class="input" value="#EA580C" style="height:38px; padding:2px 6px;" />
+                </label>
+              </div>
+              <div class="editor-actions">
+                <button type="submit" class="btn btn-primary">💾 儲存群組</button>
+                <button type="button" class="btn btn-danger-outline hidden" id="btnDeleteGroup">刪除群組</button>
+              </div>
+            </form>
+          </div>
+          <div id="groupList" class="card-list"></div>
+        </div>
+
+        <!-- 維護者專屬：成員帳號與權限管理 -->
+        <div id="userManagementSection" class="maintainer-only" style="display:flex; flex-direction:column; gap:8px;">
+          <div class="item-header">
+            <h4 class="section-heading" style="margin:0;">👤 成員帳號與權限管理（維護者專屬）</h4>
+            <button class="btn btn-primary btn-sm" id="btnAddUser">＋ 新增成員帳號</button>
+          </div>
+          <div id="userEditorCard" class="editor-card hidden">
+            <div class="editor-header">
+              <h3 id="userEditorTitle">新增成員帳號</h3>
+              <button class="btn-icon" id="btnCloseUserEditor">✕</button>
+            </div>
+            <form id="userForm" class="form-grid">
+              <input type="hidden" id="editUserId" />
+              <div class="form-row-2">
+                <label>
+                  登入帳號 *
+                  <input type="text" id="editUserUsername" class="input" required placeholder="例如：ahong" />
+                </label>
+                <label>
+                  顯示姓名 *
+                  <input type="text" id="editUserDisplayName" class="input" required placeholder="例如：阿宏" />
+                </label>
+              </div>
+              <div class="form-row-2">
+                <label>
+                  系統權限角色
+                  <select id="editUserRole" class="input">
+                    <option value="USER">一般使用者（僅現場執行／導航）</option>
+                    <option value="MAINTAINER">維護者（完整管理權限）</option>
+                  </select>
+                </label>
+                <label>
+                  預設車種角色
+                  <select id="editUserVehicleRole" class="input">
+                    <option value="NONE">無（不綁農機／不顯示於地圖）</option>
+                    <option value="HARVESTER">割稻機</option>
+                    <option value="GRAIN_TRUCK">載稻車</option>
+                    <option value="TRACTOR">耕耘機</option>
+                  </select>
+                </label>
+              </div>
+              <label>
+                所屬作業群組（固定分組搭檔）
+                <select id="editUserGroupId" class="input">
+                  <option value="">不指派群組</option>
+                </select>
+              </label>
+              <label>
+                <span id="editUserPasswordLabel">登入密碼 *（至少 6 碼）</span>
+                <input type="password" id="editUserPassword" class="input" placeholder="輸入密碼（新增必填，至少 6 碼）" />
+              </label>
+              <div class="editor-actions">
+                <button type="submit" class="btn btn-primary">💾 儲存帳號</button>
+                <button type="button" class="btn btn-danger-outline hidden" id="btnDeleteUser">刪除帳號</button>
+              </div>
+            </form>
+          </div>
+          <div id="userList" class="card-list"></div>
+        </div>
+
+        <div id="vehicleEditorCard" class="editor-card hidden">
+          <div class="editor-header">
+            <h3 id="vehicleEditorTitle">新增／編輯車輛</h3>
+            <button class="btn-icon" id="btnCloseVehicleEditor">✕</button>
+          </div>
+          <form id="vehicleForm" class="form-grid">
+            <input type="hidden" id="editVehicleId" />
+            <label>
+              車輛名稱 *
+              <input type="text" id="editVehicleName" class="input" required placeholder="例如：阿明 3.5 噸載穀車" />
+            </label>
+            <div class="form-row-2">
+              <label>
+                車種角色
+                <select id="editVehicleRole" class="input">
+                  <option value="HARVESTER">割稻機</option>
+                  <option value="TRACTOR">耕耘機</option>
+                  <option value="GRAIN_TRUCK">載稻車</option>
+                </select>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="editVehicleSharing" checked />
+                開啟即時位置共享
+              </label>
+            </div>
+            <div class="editor-actions">
+              <button type="submit" class="btn btn-primary">💾 儲存車輛</button>
+              <button type="button" class="btn btn-danger-outline hidden" id="btnDeleteVehicle">刪除車輛</button>
+            </div>
+          </form>
+        </div>
+
+        <h4 class="section-heading">團隊車輛狀態（即時同步 App 定位）</h4>
+        <div id="vehicleList" class="card-list"></div>
+
+        <h4 class="section-heading">近期載穀呼叫紀錄</h4>
+        <div id="pickupHistoryList" class="card-list"></div>
+      </section>
+    </aside>
+
+    <!-- 右側全螢幕衛星互動地圖 -->
+    <section class="map-area">
+      <div class="map-overlay-bar">
+        <div class="map-mode-banner" id="mapModeBanner">
+          目前模式：<strong>檢視總覽</strong>（點選任一農地外框或標記即可編輯）
+        </div>
+        <div class="map-layer-controls">
+          <select id="baseLayerSelect" class="input select-sm">
+            <option value="nlsc_photo">台灣正射航照圖（NLSC）</option>
+            <option value="esri_sat">Esri 衛星影像</option>
+            <option value="nlsc_emap">台灣通用電子地圖</option>
+          </select>
+          <label class="cadastral-toggle">
+            <input type="checkbox" id="toggleOnlyMyGroup" />
+            只看本組
+          </label>
+          <label class="cadastral-toggle">
+            <input type="checkbox" id="toggleCadastral" />
+            疊加台灣段籍圖
+          </label>
+        </div>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="map-legend">
+        <span><i class="swatch swatch-pending"></i>待作業</span>
+        <span><i class="swatch swatch-progress"></i>作業中</span>
+        <span><i class="swatch swatch-done"></i>已完成</span>
+        <span><i class="swatch swatch-alert"></i>呼叫載穀</span>
+        <span><i class="swatch swatch-none"></i>未排程</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 批次加入排程對話框 -->
+  <div id="batchModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="editor-header">
+        <h3>批次加入農地至排程</h3>
+        <button class="btn-icon" id="btnCloseBatchModal">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-row-2">
+          <label>
+            作業項目
+            <select id="batchWorkType" class="input">
+              <option value="HARVEST">割稻</option>
+              <option value="TILLING">耕田／打田</option>
+              <option value="OTHER">其他農務</option>
+            </select>
+          </label>
+          <label>
+            指派作業群組
+            <select id="batchGroupId" class="input">
+              <option value="">不指派群組</option>
+            </select>
+          </label>
+        </div>
+        <label>
+          期作標籤
+          <input type="text" id="batchCropSeason" class="input" placeholder="2026 二期稻" />
+        </label>
+        <div id="batchFieldCheckboxes" class="checkbox-list"></div>
+        <div class="editor-actions">
+          <button type="button" class="btn btn-primary" id="btnConfirmBatchAdd">確認加入排程</button>
+          <button type="button" class="btn btn-outline" id="btnCancelBatchAdd">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 雲端同步說明對話框 -->
+  <div id="connectModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="editor-header">
+        <h3>☁️ Firebase 雲端即時同步（免開電腦伺服器）</h3>
+        <button class="btn-icon" id="btnCloseConnectModal">✕</button>
+      </div>
+      <div class="connect-body">
+        <p>本系統已升級為 <strong>Google Firebase 雲端同步（專案：<code>farmer-teams</code>）</strong>：</p>
+        <div id="connectUrlList" class="url-box-list"></div>
+        <p class="hint-small">💡 手機 App 與本網頁會直接透過 Google 雲端雙向即時同步，<strong>不需要設定伺服器網址，家裡電腦關機也能正常使用！</strong></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 刪除農地防誤刪確認對話框 -->
+  <div id="deleteFieldModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="editor-header">
+        <h3 style="color:#dc2626;">⚠ 確認刪除農地資料</h3>
+        <button class="btn-icon" id="btnCloseDeleteModal">✕</button>
+      </div>
+      <div class="form-grid">
+        <p id="deleteFieldSummary" style="margin:0; font-size:14px; line-height:1.5;"></p>
+        <div class="note-box">
+          此操作會連同該農地的歷史排程與載穀呼叫紀錄一併刪除且無法復原。
+        </div>
+        <label class="checkbox-row" style="padding:6px 0; font-weight:700; color:#991b1b;">
+          <input type="checkbox" id="confirmDeleteCheckbox" />
+          <span>我已確認要永久刪除此筆農地資料</span>
+        </label>
+        <div class="editor-actions">
+          <button type="button" class="btn btn-danger" id="btnConfirmDeleteField" disabled>🗑 永久刪除</button>
+          <button type="button" class="btn btn-outline" id="btnCancelDeleteField">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 呼叫載穀備註對話框 -->
+  <div id="pickupNoteModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="editor-header">
+        <h3 style="color:#dc2626;">🚛 發送「呼叫載穀」通知</h3>
+        <button class="btn-icon" id="btnClosePickupModal">✕</button>
+      </div>
+      <div class="form-grid">
+        <p id="pickupFieldLabel" style="margin:0; font-size:14px; font-weight:700;"></p>
+        <label>
+          緊急程度（兩段式）
+          <select id="pickupUrgencySelect" class="input">
+            <option value="ALMOST_FULL">🟡 快滿了（請先準備出發）</option>
+            <option value="FULL" selected>🔴 滿了！請馬上過來接穀</option>
+          </select>
+        </label>
+        <label>
+          給同組載稻車司機的備註（選填）
+          <input type="text" id="pickupNoteInput" class="input" value="穀槽已滿！請從出入口進來接穀" />
+        </label>
+        <div class="editor-actions">
+          <button type="button" class="btn btn-danger" id="btnConfirmSendPickup">🚨 立即通知同組運穀車</button>
+          <button type="button" class="btn btn-outline" id="btnCancelSendPickup">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 重設範例資料確認對話框 -->
+  <div id="resetDemoModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="editor-header">
+        <h3>↺ 重設雲林範例資料</h3>
+        <button class="btn-icon" id="btnCloseResetModal">✕</button>
+      </div>
+      <div class="form-grid">
+        <p style="margin:0; font-size:14px;">確定要清除目前所有自建農地與排程，還原為初始台灣雲林範例資料嗎？</p>
+        <div class="editor-actions">
+          <button type="button" class="btn btn-danger" id="btnConfirmResetDemo">確定重設</button>
+          <button type="button" class="btn btn-outline" id="btnCancelResetDemo">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 匯出 Excel 與資料庫備份中心對話框 -->
+  <div id="backupModal" class="modal hidden">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="editor-header">
+        <h3>📥 匯出 Excel 報表與資料庫備份</h3>
+        <button class="btn-icon" id="btnCloseBackupModal">✕</button>
+      </div>
+      <div class="form-grid" style="gap:12px;">
+        <div class="backup-section">
+          <h4 class="backup-title">📊 匯出報表（給 Excel／帳務核對用）</h4>
+          <div class="backup-actions-grid">
+            <button type="button" class="btn btn-primary" id="btnExportExcel">📊 一鍵匯出 Excel（.xls 多分頁）</button>
+            <button type="button" class="btn btn-outline" id="btnExportCsv">📄 匯出農地清單（.csv）</button>
+          </div>
+          <p class="hint-small" style="margin:6px 0 0;">Excel 報表內含 3 個工作表：<strong>地主彙總</strong>、<strong>農地明細</strong>（含 Google 導航連結）、<strong>排程與完工紀錄</strong>。</p>
+        </div>
+
+        <div class="backup-section maintainer-only">
+          <h4 class="backup-title">💾 下載完整資料庫備份（維護者專屬）</h4>
+          <div class="backup-actions-grid">
+            <button type="button" class="btn btn-secondary" id="btnDownloadJsonBackup">💾 下載完整 JSON 備份檔（可一鍵還原）</button>
+          </div>
+        </div>
+
+        <div class="backup-section maintainer-only">
+          <h4 class="backup-title">♻️ 從 JSON 備份檔還原資料</h4>
+          <input type="file" id="restoreBackupFileInput" accept=".json,application/json" class="input" />
+          <label class="checkbox-row" style="padding:4px 0; font-size:13px; color:#991b1b; font-weight:700;">
+            <input type="checkbox" id="confirmRestoreCheckbox" />
+            <span>我確認要用此備份檔覆蓋目前的地主、農地與排程資料（帳號密碼會保留）</span>
+          </label>
+          <button type="button" class="btn btn-danger" id="btnConfirmRestoreBackup" disabled>♻️ 立即還原備份檔</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 現場照片放大預覽 Modal -->
+  <div id="photoPreviewModal" class="modal hidden">
+    <div class="modal-card" style="max-width:860px; padding:12px;">
+      <div class="editor-header" style="margin-bottom:8px;">
+        <h3>📷 農地現場照片預覽</h3>
+        <button class="btn-icon" id="btnClosePhotoPreview">✕</button>
+      </div>
+      <div style="text-align:center; background:#0f172a; border-radius:10px; padding:8px;">
+        <img id="photoPreviewImg" src="" alt="農地現場照片" style="max-width:100%; max-height:75vh; border-radius:6px; object-fit:contain;" />
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script type="module" src="/firebase-backend.js?v=1"></script>
+  <script src="/app.js?v=12" defer></script>
+</body>
+</html>

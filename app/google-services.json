@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "782176414052",
+    "project_id": "farmer-teams",
+    "storage_bucket": "farmer-teams.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:782176414052:android:fcd4f0850e7ab7f5343271",
+        "android_client_info": {
+          "package_name": "com.farmnav.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCqATi85br_Gor6jotG5V-SloaxWlTcslI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
