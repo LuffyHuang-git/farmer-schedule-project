@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.farmnav.app.BuildConfig
 import com.farmnav.app.data.model.VehicleRole
 import com.farmnav.app.data.remote.SyncSettings
 import com.farmnav.app.location.LocationSharingService
@@ -327,6 +328,15 @@ fun TeamSimScreen(
             contentColor = FarmColors.AlertRed,
             onClick = onLogout,
             modifier = Modifier.fillMaxWidth()
+        )
+
+        // 底部清楚顯示 App 目前版本號（給全體成員核對版本用）
+        Text(
+            text = "農地排程導航  v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+            fontSize = 14.sp,
+            color = FarmColors.NeutralGray,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
         )
 
         Spacer(Modifier.height(24.dp))

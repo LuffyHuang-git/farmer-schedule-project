@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.farmnav.app.BuildConfig
 import com.farmnav.app.data.remote.SyncSettings
 import com.farmnav.app.ui.components.FarmActionButton
 import com.farmnav.app.ui.theme.FarmColors
@@ -155,18 +156,29 @@ fun LoginScreen(
                     )
                 }
 
-                // 快速填入維護者預設帳號
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    TextButton(onClick = {
-                        username = "admin"
-                        password = "admin123"
-                    }) {
-                        Text("快速填入 admin 帳號", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                // 僅在 Debug 開發版顯示快速填入按鈕；Google Play 正式版自動隱藏
+                if (BuildConfig.DEBUG) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        TextButton(onClick = {
+                            username = "admin"
+                            password = "admin123"
+                        }) {
+                            Text("快速填入 admin 帳號", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
+
+                // 底部清楚顯示 App 版本號，方便團隊核對是否為最新版
+                Text(
+                    text = "版本 v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                    fontSize = 13.sp,
+                    color = FarmColors.NeutralGray,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
             }
         }
     }

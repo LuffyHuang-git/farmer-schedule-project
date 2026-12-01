@@ -10,3 +10,6 @@ captures/
 web-server/data/
 .firebase/
 *.log
+keystore.properties
+*.jks
+*.keystore
