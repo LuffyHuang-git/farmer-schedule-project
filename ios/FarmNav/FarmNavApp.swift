@@ -4,6 +4,7 @@ import FirebaseCore
 @main
 struct FarmNavApp: App {
     @StateObject private var store: FarmNavStore
+    @StateObject private var location = LocationService()
 
     init() {
         FirebaseApp.configure()
@@ -12,7 +13,7 @@ struct FarmNavApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView().environmentObject(store)
+            RootView().environmentObject(store).environmentObject(location)
         }
     }
 }
@@ -32,6 +33,9 @@ struct RootView: View {
 }
 
 struct MainTabView: View {
+    @EnvironmentObject var store: FarmNavStore
+    @EnvironmentObject var location: LocationService
+
     var body: some View {
         TabView {
             ScheduleView()
@@ -42,5 +46,11 @@ struct MainTabView: View {
                 .tabItem { Label("我的", systemImage: "person.circle") }
         }
         .tint(.orange)
+        .onAppear {
+            location.onUpdate = { loc in
+                Task { await store.updateSelfLocation(lat: loc.coordinate.latitude, lng: loc.coordinate.longitude) }
+            }
+            if let s = store.session, s.vehicleRole != .NONE { location.start() }
+        }
     }
 }

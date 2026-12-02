@@ -13,8 +13,10 @@ final class FarmNavStore: ObservableObject {
     @Published var landowners: [Landowner] = []
     @Published var fields: [FieldPlot] = []
     @Published var tasks: [ScheduleTask] = []
+    @Published var pickups: [GrainPickupRequest] = []
+    @Published var vehicles: [TeamVehicle] = []
 
-    private let db = Firestore.firestore()
+    let db = Firestore.firestore()
     private var authHandle: AuthStateDidChangeListenerHandle?
     private var listeners: [ListenerRegistration] = []
 
@@ -30,9 +32,11 @@ final class FarmNavStore: ObservableObject {
                 if let user {
                     await self.loadSession(user)
                     self.startListening()
+                    self.startListeningExtra()
                 } else {
                     self.session = nil
                     self.groups = []; self.landowners = []; self.fields = []; self.tasks = []
+                    self.pickups = []; self.vehicles = []
                 }
                 self.isLoading = false
             }
@@ -107,6 +111,44 @@ final class FarmNavStore: ObservableObject {
             let list = docs.compactMap { Self.parseTask($0) }
                 .sorted { ($0.scheduledDate, $0.sortOrder) < ($1.scheduledDate, $1.sortOrder) }
             Task { @MainActor in self?.tasks = list }
+        })
+    }
+
+    private func startListeningExtra() {
+        listeners.append(db.collection("grain_pickup_requests").addSnapshotListener { [weak self] snap, _ in
+            guard let docs = snap?.documents else { return }
+            let list = docs.compactMap { d -> GrainPickupRequest? in
+                let x = d.data()
+                guard let fid = x["fieldId"] as? String else { return nil }
+                func opt(_ k: String) -> String? { (x[k] as? String).flatMap { $0.isEmpty ? nil : $0 } }
+                return GrainPickupRequest(
+                    id: x["id"] as? String ?? d.documentID, taskId: opt("taskId"), fieldId: fid,
+                    groupId: opt("groupId"), urgency: PickupUrgency.from(x["urgency"] as? String),
+                    requesterVehicleName: x["requesterVehicleName"] as? String ?? "",
+                    carrierVehicleName: opt("carrierVehicleName"),
+                    status: PickupStatus.from(x["status"] as? String),
+                    note: x["note"] as? String ?? "",
+                    createdAt: (x["createdAt"] as? NSNumber)?.int64Value ?? 0,
+                    updatedAt: (x["updatedAt"] as? NSNumber)?.int64Value ?? 0)
+            }.sorted { $0.createdAt > $1.createdAt }
+            Task { @MainActor in self?.pickups = list }
+        })
+        listeners.append(db.collection("team_vehicles").addSnapshotListener { [weak self] snap, _ in
+            guard let docs = snap?.documents else { return }
+            let list = docs.map { d -> TeamVehicle in
+                let x = d.data()
+                return TeamVehicle(
+                    id: x["id"] as? String ?? d.documentID,
+                    groupId: (x["groupId"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                    displayName: x["displayName"] as? String ?? "農機車輛",
+                    role: VehicleRole.from(x["role"] as? String),
+                    lat: (x["lat"] as? NSNumber)?.doubleValue ?? 23.7975,
+                    lng: (x["lng"] as? NSNumber)?.doubleValue ?? 120.4640,
+                    isSharingLocation: x["isSharingLocation"] as? Bool ?? true,
+                    isOnline: x["isOnline"] as? Bool ?? false,
+                    lastSeenAt: (x["lastSeenAt"] as? NSNumber)?.int64Value ?? 0)
+            }.sorted { $0.displayName < $1.displayName }
+            Task { @MainActor in self?.vehicles = list }
         })
     }
 
