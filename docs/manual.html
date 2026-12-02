@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <title>農地排程導航（FarmNav）使用操作手冊 v1.1.0</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm 14mm 16mm 14mm;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", -apple-system, sans-serif;
+      color: #111827;
+      font-size: 13px;
+      line-height: 1.55;
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .pdf-page {
+      width: 794px;
+      height: 1123px;
+      padding: 36px 40px;
+      background: #ffffff;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* 封面頁 */
+    .cover {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(160deg, #14532d 0%, #15803d 55%, #166534 100%);
+      color: #ffffff;
+      border-radius: 16px;
+      padding: 36px 34px;
+    }
+    .cover-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .cover h1 {
+      font-size: 40px;
+      line-height: 1.25;
+      margin: 18px 0 10px;
+      font-weight: 900;
+    }
+    .cover-sub {
+      font-size: 18px;
+      color: #dcfce7;
+      margin: 0 0 28px;
+      font-weight: 600;
+    }
+    .cover-features {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .cover-card {
+      background: rgba(255, 255, 255, 0.13);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .cover-card h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+      color: #fef08a;
+    }
+    .cover-card p {
+      margin: 0;
+      font-size: 13px;
+      color: #f0fdf4;
+      line-height: 1.55;
+    }
+    .cover-footer {
+      background: rgba(0, 0, 0, 0.24);
+      border-radius: 12px;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+    }
+    .cover-footer strong { color: #fef08a; }
+
+    /* 章節標題 */
+    .chapter-break { page-break-before: always; }
+    .chapter-header {
+      background: #15803d;
+      color: #ffffff;
+      padding: 12px 18px;
+      border-radius: 12px;
+      margin: 0 0 14px;
+    }
+    .chapter-header .ch-tag {
+      font-size: 12px;
+      color: #fef08a;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+    }
+    .chapter-header h2 {
+      margin: 2px 0 0;
+      font-size: 21px;
+      font-weight: 900;
+    }
+    h3 {
+      color: #14532d;
+      font-size: 16px;
+      margin: 16px 0 8px;
+      padding-left: 10px;
+      border-left: 4px solid #16a34a;
+      break-after: avoid;
+    }
+    p { margin: 6px 0; }
+    ul, ol { margin: 6px 0 10px; padding-left: 20px; }
+    li { margin-bottom: 4px; }
+
+    .tip-box {
+      background: #f0fdf4;
+      border: 1.5px solid #86efac;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 13px;
+      break-inside: avoid;
+    }
+    .warn-box {
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      color: #991b1b;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin: 10px 0;
+      font-size: 13px;
+      break-inside: avoid;
+    }
+
+    /* 圖文並排卡片（手機圖解＋步驟說明） */
+    .visual-section {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0 16px;
+      break-inside: avoid;
+    }
+    .visual-dual {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0 16px;
+      break-inside: avoid;
+    }
+    .dual-phones {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .flow-arrow {
+      font-size: 28px;
+      font-weight: 900;
+      color: #15803d;
+      text-align: center;
+    }
+    .flow-arrow span {
+      display: block;
+      font-size: 11px;
+      color: #475569;
+      margin-top: 2px;
+    }
+    .visual-notes {
+      flex: 1;
+      font-size: 13px;
+    }
+    .visual-notes h4 {
+      margin: 0 0 8px;
+      font-size: 15px;
+      color: #0f172a;
+    }
+    .callout-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .callout-list li {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin-bottom: 8px;
+    }
+    .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 900;
+      flex-shrink: 0;
+      margin-top: 1px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    /* 1:1 擬真手機外框 */
+    .phone {
+      width: 222px;
+      flex-shrink: 0;
+      background: #111827;
+      border-radius: 24px;
+      padding: 7px;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+    }
+    .phone-screen {
+      background: #f3f4f6;
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      font-size: 10.5px;
+      line-height: 1.35;
+      position: relative;
+    }
+    .phone-status {
+      background: #14532d;
+      color: #ffffff;
+      font-size: 9px;
+      padding: 3px 10px;
+      display: flex;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .phone-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .phone-nav {
+      background: #ffffff;
+      border-top: 1px solid #d1d5db;
+      display: flex;
+      justify-content: space-around;
+      padding: 5px 2px;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: #6b7280;
+    }
+    .phone-nav .active {
+      color: #15803d;
+      background: #dcfce7;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    /* 手機內部 UI 元件 */
+    .m-card {
+      background: #ffffff;
+      border: 1.5px solid #d1d5db;
+      border-radius: 10px;
+      padding: 7px;
+      position: relative;
+    }
+    .m-card-green { border-color: #15803d; }
+    .m-card-orange { border: 2px solid #ea580c; }
+    .m-card-red { border: 2px solid #dc2626; }
+    .m-btn {
+      border-radius: 8px;
+      padding: 7px 6px;
+      text-align: center;
+      font-weight: 900;
+      font-size: 11px;
+      color: #ffffff;
+      position: relative;
+    }
+    .m-btn-green { background: #15803d; }
+    .m-btn-blue { background: #2563eb; }
+    .m-btn-amber { background: #d97706; }
+    .m-btn-red { background: #dc2626; }
+    .m-btn-outline {
+      background: #ffffff;
+      color: #15803d;
+      border: 1.5px solid #15803d;
+    }
+    .m-btn-muted {
+      background: #ffffff;
+      color: #374151;
+      border: 1px solid #9ca3af;
+      font-size: 9.5px;
+      padding: 5px;
+    }
+    .m-row { display: flex; gap: 5px; }
+    .m-row > * { flex: 1; }
+    .m-badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 9px;
+      font-weight: 800;
+    }
+    .m-input {
+      background: #ffffff;
+      border: 1px solid #9ca3af;
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 10px;
+      color: #374151;
+    }
+    .pin-tag {
+      position: absolute;
+      top: -7px;
+      right: -6px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #dc2626;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1.5px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+      z-index: 5;
+    }
+    .m-progress-track {
+      height: 6px;
+      background: #dcfce7;
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 4px 0;
+    }
+    .m-progress-bar {
+      height: 100%;
+      background: #16a34a;
+      border-radius: 4px;
+    }
+    .m-area-pill-g {
+      background: #dcfce7;
+      color: #15803d;
+      font-weight: 900;
+      font-size: 9.5px;
+      padding: 4px 5px;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .m-area-pill-a {
+      background: #fef3c7;
+      color: #92400e;
+      font-weight: 900;
+      font-size: 9.5px;
+      padding: 4px 5px;
+      border-radius: 6px;
+      text-align: center;
+    }
+    .stamp-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(21, 128, 61, 0.88);
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      text-align: center;
+      padding: 12px;
+      z-index: 4;
+    }
+    .tts-bubble {
+      background: #fef9c3;
+      border: 1.5px solid #eab308;
+      color: #713f12;
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      margin-top: 4px;
+    }
+
+    /* 表格 */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 12.5px;
+      break-inside: avoid;
+    }
+    th {
+      background: #15803d;
+      color: #ffffff;
+      padding: 7px 10px;
+      text-align: left;
+      font-weight: 800;
+    }
+    td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 10px;
+      vertical-align: top;
+    }
+    tr:nth-child(even) td { background: #f8fafc; }
+
+    .faq-item {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #15803d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      break-inside: avoid;
+    }
+    .faq-q { font-weight: 900; color: #14532d; margin-bottom: 3px; }
+    .faq-a { margin: 0; color: #1f2937; }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 第 1 頁：封面 ==================== -->
+  <div class="pdf-page">
+  <section class="cover">
+    <div>
+      <span class="cover-badge">Android App v1.1.0 ＋ 電腦網頁管理後台</span>
+      <h1>🌾 農地排程導航<br />完整使用操作手冊</h1>
+      <p class="cover-sub">專為台灣農業代耕團隊打造 • 割稻機與運穀車即時協作</p>
+
+      <div class="cover-features">
+        <div class="cover-card">
+          <h3>👴 50～60 歲高齡友善介面</h3>
+          <p>特大字體與 64dp 超大按鈕，一般司機只需 3 顆底部按鈕，搭配 Uber 式「一次一張工作卡」與完工蓋章動畫。</p>
+        </div>
+        <div class="cover-card">
+          <h3>🔊 免費中文語音播報</h3>
+          <p>收到同組「快滿了 / 滿了快來」載穀通知或完工換下一塊田時，手機自動大聲唸出田名，開車不用盯螢幕。</p>
+        </div>
+        <div class="cover-card">
+          <h3>👥 固定搭檔分組不干擾</h3>
+          <p>每組割稻機配專屬運穀車，地圖看得到全隊車輛位置與各組路線，但呼叫載穀與排程嚴格隔離不互相打擾。</p>
+        </div>
+        <div class="cover-card">
+          <h3>☁️ Firebase 雲端即時同步</h3>
+          <p>免開電腦伺服器、免填任何網址；田間訊號差自動離線暫存，現場拍照壓縮同步雲端，並支援一鍵匯出 Excel。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="cover-footer">
+      <div>
+        <div>💻 電腦網頁管理後台永久網址：<strong>https://farmer-teams.web.app</strong></div>
+        <div>📱 Android App 下載管道：<strong>Google Play 商店（內部測試連結）</strong></div>
+      </div>
+      <div style="text-align:right;">
+        <div>手冊版本：<strong>v1.1.0</strong></div>
+        <div>2026 年 12 月</div>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- ==================== 第 2 頁：第一章（上） ==================== -->
+  <div class="pdf-page">
+  <section>
+    <div class="chapter-header">
+      <div class="ch-tag">CHAPTER 1 • 現場司機必讀（可單獨列印發給隊友）</div>
+      <h2>第一章：現場作業人員操作指南（一般使用者）</h2>
+    </div>
+
+    <p>「<strong>一般使用者</strong>」帳號專為現場割稻機、運穀車與耕耘機駕駛設計，畫面最精簡、沒有複雜設定，也不用擔心誤刪農地資料。</p>
+
+    <h3>1.1 第一次下載與登入（圖 1）</h3>
+    <div class="visual-section">
+      <!-- 圖 1：登入與底部 3 鍵 -->
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-status"><span>08:30</span><span>5G ▮▮▮▮</span></div>
+          <div style="background:#15803d; padding:10px 8px;">
+            <div class="m-card" style="display:flex; flex-direction:column; gap:6px; padding:10px;">
+              <div style="font-size:14px; font-weight:900; color:#15803d;">🌾 農地排程導航</div>
+              <div class="m-input" style="position:relative;">登入帳號：driver01 <span class="pin-tag">1</span></div>
+              <div class="m-input">密碼：••••••••</div>
+              <div class="m-btn m-btn-green">➜ 登入系統 <span class="pin-tag">2</span></div>
+              <div style="background:#dcfce7; color:#15803d; border-radius:6px; padding:5px; font-size:9px; font-weight:800;">
+                ☁️ Google Firebase 雲端即時同步（免設網址，斷網自動暫存）
+              </div>
+              <div style="text-align:center; font-size:8.5px; color:#6b7280;">版本 v1.1.0 (Build 2)</div>
+            </div>
+          </div>
+          <div style="background:#fff; padding:6px 8px; border-top:1px solid #cbd5e1; font-size:9px; font-weight:800; color:#15803d; text-align:center;">
+            登入後底部只有 3 顆大按鈕 ↓
+          </div>
+          <div class="phone-nav" style="position:relative;">
+            <span>🗺️ 地圖</span>
+            <span class="active">📋 今天工作</span>
+            <span>⚙️ 設定</span>
+            <span class="pin-tag" style="top:-9px; right:4px;">3</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="visual-notes">
+        <h4>📱 圖 1：登入與底部 3 大主功能</h4>
+        <ul class="callout-list">
+          <li><span class="num">1</span><div><strong>安裝與輸入帳密</strong>：點隊長 LINE 傳來的 Google Play 邀請連結下載安裝；打開後輸入隊長給您的<strong>帳號與密碼</strong>（登入後手機會自動記住，以後打開直接用）。</div></li>
+          <li><span class="num">2</span><div><strong>免設伺服器網址</strong>：按下綠色大按鈕「<strong>登入系統</strong>」即自動連上雲端，完全不需要設定任何網址。</div></li>
+          <li><span class="num">3</span><div><strong>底部 3 顆大按鈕</strong>：
+            <br />• <strong>🗺️ 地圖</strong>：看農地位置、各組預定路線、所有在線隊友位置。
+            <br />• <strong>📋 今天工作</strong>：現場作業主畫面（一次只顯示目前要做的那一塊田）。
+            <br />• <strong>⚙️ 設定</strong>：開關語音播報、上工／收工位置共享開關。
+          </div></li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>1.2 Uber 式「今天工作」單張工作卡（圖 2）</h3>
+    <div class="visual-section">
+      <!-- 圖 2：今天工作單張工作卡 -->
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-status"><span>09:15</span><span>第一組</span></div>
+          <div class="phone-body">
+            <!-- 頂部進度卡 -->
+            <div class="m-card" style="position:relative;">
+              <span class="pin-tag">1</span>
+              <div style="display:flex; justify-content:space-between; font-weight:900; font-size:10px;">
+                <span style="color:#15803d;">目前第 2 / 5 塊</span>
+                <span>還剩 4 塊</span>
+              </div>
+              <div class="m-progress-track"><div class="m-progress-bar" style="width:25%;"></div></div>
+              <div class="m-row" style="margin-top:4px;">
+                <div class="m-area-pill-g">✅ 已完成 4.2 分</div>
+                <div class="m-area-pill-a">⏳ 未完成 15.8 分</div>
+              </div>
+            </div>
+
+            <!-- 主工作卡 -->
+            <div class="m-card m-card-orange" style="display:flex; flex-direction:column; gap:5px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <span class="m-badge" style="background:#ea580c; color:#fff;">第一組</span>
+                  <span class="m-badge" style="background:#dbeafe; color:#1d4ed8;">作業中</span>
+                </div>
+                <strong style="color:#2563eb; font-size:10.5px;">350 公尺</strong>
+              </div>
+              <div style="font-size:15px; font-weight:900; color:#111827;">大圳旁三角田</div>
+              <div style="font-size:10.5px; font-weight:700; color:#4b5563;">農友：林阿伯 • 3.8 分（0.38 甲）</div>
+              <div style="background:#fee2e2; color:#991b1b; border-radius:6px; padding:4px 6px; font-size:9.5px; font-weight:800;">
+                ⚠ 北側入口較窄，運穀車請倒車進入
+              </div>
+              <div class="m-btn m-btn-outline">🧭 開啟 Google 導航到這塊田 <span class="pin-tag">2</span></div>
+              <div class="m-btn m-btn-green">✓ 完工打卡（跳下一塊） <span class="pin-tag">3</span></div>
+              <div class="m-row">
+                <div class="m-btn m-btn-amber" style="font-size:10px;">🟡 快滿了</div>
+                <div class="m-btn m-btn-red" style="font-size:10px;">🔴 滿了快來</div>
+              </div>
+            </div>
+
+            <div class="m-btn m-btn-muted" style="position:relative;">⏭ 先跳過這塊／換別塊田（還有 3 塊） <span class="pin-tag">4</span></div>
+          </div>
+          <div class="phone-nav">
+            <span>🗺️ 地圖</span>
+            <span class="active">📋 今天工作</span>
+            <span>⚙️ 設定</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="visual-notes">
+        <h4>📋 圖 2：一次專注一塊田的標準 3 步驟</h4>
+        <ul class="callout-list">
+          <li><span class="num">1</span><div><strong>頂部進度與面積總覽</strong>：隨時看清「目前第幾塊／剩幾塊」，底下綠底與橘底大字即時統計今天「<strong>✅ 已完成幾分</strong>」與「<strong>⏳ 未完成幾分</strong>」。</div></li>
+          <li><span class="num">2</span><div><strong>一鍵開導航</strong>：按下即啟動 Google Maps，直接帶您開到田邊農機出入口（紅色警告框會提醒窄入口、水溝或軟土）。</div></li>
+          <li><span class="num">3</span><div><strong>開始作業 → 完工打卡</strong>：下田前按「開始作業」，割完後按「<strong>完工打卡（跳下一塊）</strong>」並確認。</div></li>
+          <li><span class="num">4</span><div><strong>突發狀況先跳過</strong>：若這塊田現場太濕或路被擋住，點最下方「<strong>先跳過這塊／換別塊田</strong>」即可馬上換下一塊，不會卡住。</div></li>
+        </ul>
+      </div>
+    </div>
+
+  </section>
+  </div>
+
+  <!-- ==================== 第 3 頁：第一章（下） ==================== -->
+  <div class="pdf-page">
+  <section>
+    <h3>1.3 完工「大勾勾蓋章 → 左滑換卡」動畫示意（圖 3）</h3>
+    <div class="visual-dual">
+      <div class="dual-phones">
+        <!-- 左手機：蓋章中 -->
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>10:05</span><span>確認完工</span></div>
+            <div class="phone-body">
+              <div class="m-card">
+                <div style="display:flex; justify-content:space-between; font-weight:900; font-size:10px;">
+                  <span style="color:#15803d;">目前第 2 / 5 塊</span><span>還剩 4 塊</span>
+                </div>
+                <div class="m-progress-track"><div class="m-progress-bar" style="width:25%;"></div></div>
+              </div>
+              <div class="m-card m-card-green" style="height:178px; position:relative;">
+                <div class="stamp-overlay">
+                  <div style="font-size:38px; line-height:1;">✔</div>
+                  <div style="font-size:17px; font-weight:900; margin-top:4px;">✓ 已完工！</div>
+                  <div style="font-size:10px; color:#fef08a; font-weight:800; margin-top:4px;">正在切換下一塊田...</div>
+                </div>
+                <span class="pin-tag">1</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          ➜
+          <span>0.6 秒後<br />舊卡往左滑出<br />新卡從右滑入</span>
+        </div>
+
+        <!-- 右手機：新卡片滑入＋語音 -->
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>10:05</span><span>已自動換下一塊</span></div>
+            <div class="phone-body">
+              <div class="m-card">
+                <div style="display:flex; justify-content:space-between; font-weight:900; font-size:10px;">
+                  <span style="color:#15803d;">目前第 3 / 5 塊</span><span>還剩 3 塊</span>
+                </div>
+                <div class="m-progress-track"><div class="m-progress-bar" style="width:45%;"></div></div>
+                <div class="m-row" style="margin-top:3px;">
+                  <div class="m-area-pill-g">✅ 已完成 8.0 分</div>
+                  <div class="m-area-pill-a">⏳ 未完成 12.0 分</div>
+                </div>
+              </div>
+              <div class="m-card m-card-orange" style="position:relative; display:flex; flex-direction:column; gap:5px;">
+                <span class="pin-tag">2</span>
+                <div><span class="m-badge" style="background:#ea580c; color:#fff;">第一組</span> <span class="m-badge" style="background:#fef3c7; color:#92400e;">待作業</span></div>
+                <div style="font-size:14.5px; font-weight:900;">廟口大塊田</div>
+                <div style="font-size:10px; color:#4b5563; font-weight:700;">農友：陳叔公 • 5.0 分</div>
+                <div class="m-btn m-btn-outline">🧭 開啟 Google 導航到這塊田</div>
+                <div class="m-btn m-btn-blue">▶ 開始作業</div>
+              </div>
+              <div class="tts-bubble" style="position:relative;">
+                🔊 語音播報：「大圳旁三角田已完工！下一塊田是，廟口大塊田，地主陳叔公。」
+                <span class="pin-tag">3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12.5px; color:#1f2937;">
+        <strong>圖 3 操作重點</strong>：<span class="num" style="display:inline-flex;">1</span> 確認完工後會先彈跳蓋上綠色「<strong>✓ 已完工！</strong>」大印章，防止誤會沒按到；<span class="num" style="display:inline-flex;">2</span> 0.6 秒後舊卡片往左滑走、新工作卡從右邊滑進來，頂部「已完成分」數同步增加；<span class="num" style="display:inline-flex;">3</span> 手機自動用中文唸出下一塊田名（全部完成時顯示「🎉 今日工作全部完成！」）。
+      </div>
+    </div>
+
+    <h3>1.4 兩段式呼叫載穀：割稻機呼叫 → 運穀車接單導航（圖 4）</h3>
+    <div class="visual-dual">
+      <div class="dual-phones">
+        <!-- 左手機：割稻機 -->
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>割稻機端</span><span>第一組</span></div>
+            <div class="phone-body">
+              <div class="m-card m-card-orange" style="display:flex; flex-direction:column; gap:6px;">
+                <div style="font-size:13.5px; font-weight:900;">大圳旁三角田</div>
+                <div style="font-size:10px; color:#4b5563;">割稻作業中 • 呼叫只通知同組</div>
+                <div class="m-btn m-btn-amber" style="position:relative;">🟡 快滿了（先通知準備） <span class="pin-tag">1</span></div>
+                <div class="m-btn m-btn-red" style="position:relative;">🔴 滿了快來（緊急呼叫） <span class="pin-tag">2</span></div>
+              </div>
+              <div style="font-size:9.5px; color:#475569; text-align:center; padding:4px;">
+                只會通知「第一組」運穀車<br />絕不干擾第二組隊友！
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          ➜
+          <span>秒速推送<br />＋大聲語音</span>
+        </div>
+
+        <!-- 右手機：運穀車 -->
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>運穀車端</span><span>第一組</span></div>
+            <div class="phone-body">
+              <div class="m-card" style="background:#dc2626; color:#fff; border-color:#991b1b; display:flex; flex-direction:column; gap:5px; position:relative;">
+                <span class="pin-tag" style="background:#111827;">3</span>
+                <div style="font-size:11.5px; font-weight:900;">🔴 [第一組] 滿了！馬上來</div>
+                <div style="font-size:13px; font-weight:900; color:#fef08a;">大圳旁三角田</div>
+                <div style="font-size:9.5px;">呼叫：1號割稻機 • 穀槽滿了！</div>
+                <div class="m-row">
+                  <div class="m-btn" style="background:#ffffff; color:#dc2626; font-size:9.5px;">🚛 我出發接穀</div>
+                  <div class="m-btn" style="background:#15803d; color:#fff; font-size:9.5px;">🧭 開導航</div>
+                </div>
+                <div class="m-btn" style="background:#111827; color:#fef08a; font-size:10px;">✓ 裝完了（已載畢）</div>
+              </div>
+              <div class="tts-bubble">
+                🔊 語音：「緊急通知！第一組 1號割稻機在大圳旁三角田已經滿了，請馬上前往接穀！」
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12.5px; color:#1f2937;">
+        <strong>圖 4 操作重點</strong>：<span class="num" style="display:inline-flex;">1</span> 七八分滿先按「<strong>🟡 快滿了</strong>」讓運穀車熱車準備；<span class="num" style="display:inline-flex;">2</span> 滿槽時按「<strong>🔴 滿了快來</strong>」；<span class="num" style="display:inline-flex;">3</span> 同組運穀車頂部會常駐超大警示橫幅並語音播報，依序按「<strong>我出發接穀</strong>」→「<strong>開導航</strong>」→ 裝畢按「<strong>已載畢</strong>」。
+      </div>
+    </div>
+
+    <div class="tip-box">
+      <strong>💡 設定頁小提醒</strong>：請在底部「<strong>⚙️ 設定</strong>」確認「<strong>🔊 中文語音播報提醒</strong>」已開啟並測試音量；「<strong>📍 開啟即時位置共享</strong>」在每天<strong>上工時打開、收工時關閉</strong>最省電！
+    </div>
+
+  </section>
+  </div>
+
+  <!-- ==================== 第 4 頁：第二章 ==================== -->
+  <div class="pdf-page">
+  <section>
+    <div class="chapter-header">
+      <div class="ch-tag">CHAPTER 2 • 隊長／維護者手機巡田建檔</div>
+      <h2>第二章：維護者 Android 手機操作指南</h2>
+    </div>
+
+    <p>「<strong>維護者</strong>」帳號底部有 4 顆按鈕（地圖／排程管理／農地資料／團隊設定），特別適合開車巡田時直接新增地主、連記多塊農地與用手指畫一圈框田。</p>
+
+    <h3>2.1 地主摺疊分類 ＋ 巡田「存檔並記同地主下一塊」（圖 5）</h3>
+    <div class="visual-dual">
+      <div class="dual-phones">
+        <!-- 左手機：地主分類清單 -->
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>農地與地主</span><span>維護者</span></div>
+            <div class="phone-body">
+              <div class="m-row">
+                <div class="m-btn m-btn-outline" style="font-size:9.5px; padding:4px;">👤 新增地主</div>
+                <div class="m-btn m-btn-green" style="font-size:9.5px; padding:4px;">＋ 新增農地</div>
+              </div>
+              <div class="m-card m-card-green" style="display:flex; flex-direction:column; gap:5px; position:relative;">
+                <span class="pin-tag">1</span>
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <strong style="font-size:13px;">👤 林阿伯 ▾</strong>
+                  <span class="m-badge" style="background:#dcfce7; color:#15803d;">3 塊 • 1.25 甲</span>
+                </div>
+                <div style="font-size:9.5px; color:#4b5563;">📞 0912-345-678</div>
+                <div class="m-row">
+                  <div class="m-btn m-btn-green" style="font-size:9px; padding:4px; position:relative;">＋ 新增他的田 <span class="pin-tag" style="top:-6px; right:-4px;">2</span></div>
+                  <div class="m-btn m-btn-outline" style="font-size:9px; padding:4px;">📞 撥號</div>
+                </div>
+                <div style="border-top:1px dashed #cbd5e1; padding-top:4px; display:flex; flex-direction:column; gap:3px;">
+                  <div style="background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; padding:4px 6px; font-size:9.5px;"><strong>林阿伯-1（大圳旁）</strong> • 3.8 分</div>
+                  <div style="background:#f9fafb; border:1px solid #e5e7eb; border-radius:6px; padding:4px 6px; font-size:9.5px;"><strong>林阿伯-2（抽水站）</strong> • 4.5 分</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow-arrow">
+          ➜
+          <span>免重打資料<br />編號自動+1</span>
+        </div>
+
+        <!-- 右手機：新增農地表單 -->
+        <div class="phone">
+          <div class="phone-screen">
+            <div class="phone-status"><span>記錄新農地</span><span>本次已記 2 塊</span></div>
+            <div class="phone-body">
+              <div class="m-card" style="background:#f8fafc; position:relative;">
+                <span class="pin-tag">3</span>
+                <div style="font-size:9.5px; font-weight:800;">👤 快速選擇地主</div>
+                <div style="display:flex; gap:4px; margin-top:3px;">
+                  <span class="m-badge" style="background:#15803d; color:#fff;">✓ 林阿伯</span>
+                  <span class="m-badge" style="background:#e5e7eb; color:#374151;">陳叔公</span>
+                  <span class="m-badge" style="background:#e5e7eb; color:#374151;">＋新地主</span>
+                </div>
+              </div>
+              <div class="m-input">田區名稱：<strong>林阿伯-3</strong>（可改俗稱）</div>
+              <div class="m-row">
+                <div class="m-btn m-btn-green" style="font-size:9px; padding:5px;">📍 抓目前 GPS</div>
+                <div class="m-btn m-btn-outline" style="font-size:9px; padding:5px;">✏️ 衛星圖畫框</div>
+              </div>
+              <div class="m-row">
+                <div class="m-btn m-btn-muted" style="font-size:9px;">📷 現場拍照</div>
+                <div class="m-btn m-btn-muted" style="font-size:9px;">🖼 相簿選取</div>
+              </div>
+              <div class="m-btn m-btn-green" style="position:relative;">💾 存檔並記同地主下一塊 <span class="pin-tag">4</span></div>
+              <div class="m-btn m-btn-outline" style="font-size:9.5px; padding:4px;">儲存農地並返回</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12.5px; color:#1f2937;">
+        <strong>圖 5 操作重點</strong>：<span class="num" style="display:inline-flex;">1</span> 點地主大卡可展開名下所有農地，修改地主電話會自動同步全部農地；<span class="num" style="display:inline-flex;">2</span><span class="num" style="display:inline-flex; margin-left:2px;">3</span> 點「<strong>新增他的田</strong>」或頂部快選地主，自動帶入姓名電話與建議編號；<span class="num" style="display:inline-flex;">4</span> 按「<strong>存檔並記同地主下一塊</strong>」不跳出表單，自動進位下一個編號並重新抓取當下 GPS！
+      </div>
+    </div>
+
+    <h3>2.2 手指畫一圈框農地（自動變 4 個角點＋長按拖曳微調）（圖 6）</h3>
+    <div class="visual-section">
+      <!-- 圖 6：衛星圖手指畫圈 -->
+      <div class="phone">
+        <div class="phone-screen">
+          <div class="phone-status"><span>手指畫一圈框農地</span><span>✓ 套用</span></div>
+          <div style="background:#15803d; color:#fff; padding:5px 8px; font-size:9.5px; font-weight:800;">
+            ✅ 已框好（4 個角點）• 長按黃點可微調<br />
+            <span style="color:#fef08a;">估算面積：4.2 分（0.42 甲）</span>
+          </div>
+          <!-- 擬真航照農田＋4角點SVG -->
+          <div style="position:relative; height:172px; background:#365314;">
+            <svg viewBox="0 0 210 172" width="100%" height="172" style="display:block;">
+              <!-- 航照農田底色區塊 -->
+              <rect x="0" y="0" width="210" height="172" fill="#3f6212" />
+              <polygon points="0,0 90,0 70,172 0,172" fill="#4d7c0f" opacity="0.65" />
+              <polygon points="150,0 210,0 210,172 135,172" fill="#365314" opacity="0.7" />
+              <!-- 產業道路 -->
+              <line x1="0" y1="145" x2="210" y2="128" stroke="#94a3b8" stroke-width="10" />
+              <!-- 免費台灣段籍線（紅細線） -->
+              <g stroke="#f87171" stroke-width="1" stroke-dasharray="3 2" opacity="0.85">
+                <line x1="48" y1="22" x2="162" y2="12" />
+                <line x1="36" y1="132" x2="150" y2="118" />
+                <line x1="48" y1="22" x2="36" y2="132" />
+                <line x1="162" y1="12" x2="150" y2="118" />
+              </g>
+              <!-- 手指畫圈黃虛線示意 -->
+              <path d="M52,32 C85,18 135,14 156,22 C164,55 152,98 145,115 C105,124 62,129 41,124 C38,88 45,48 52,32 Z"
+                    fill="none" stroke="#facc15" stroke-width="2.5" stroke-dasharray="5 3" opacity="0.8" />
+              <!-- 自動簡化後的 4 角點綠色農地外框 -->
+              <polygon points="50,28 158,18 146,116 40,126" fill="rgba(34,197,94,0.38)" stroke="#4ade80" stroke-width="3" />
+              <!-- 4 個可拖曳黃色角點 -->
+              <circle cx="50" cy="28" r="7" fill="#facc15" stroke="#fff" stroke-width="2" />
+              <text x="50" y="31.5" font-size="8.5" font-weight="900" text-anchor="middle" fill="#111">1</text>
+              <circle cx="158" cy="18" r="7" fill="#facc15" stroke="#fff" stroke-width="2" />
+              <text x="158" y="21.5" font-size="8.5" font-weight="900" text-anchor="middle" fill="#111">2</text>
+              <circle cx="146" cy="116" r="7" fill="#facc15" stroke="#fff" stroke-width="2" />
+              <text x="146" y="119.5" font-size="8.5" font-weight="900" text-anchor="middle" fill="#111">3</text>
+              <circle cx="40" cy="126" r="7" fill="#facc15" stroke="#fff" stroke-width="2" />
+              <text x="40" y="129.5" font-size="8.5" font-weight="900" text-anchor="middle" fill="#111">4</text>
+              <!-- 藍色農機出入口 -->
+              <circle cx="96" cy="126" r="7.5" fill="#2563eb" stroke="#fff" stroke-width="2" />
+              <text x="96" y="129.5" font-size="8" font-weight="900" text-anchor="middle" fill="#fff">入</text>
+            </svg>
+            <!-- 右上角地籍線開關 -->
+            <div style="position:absolute; top:6px; right:6px; background:#15803d; color:#fff; padding:2px 6px; border-radius:6px; font-size:8.5px; font-weight:800;">
+              地籍線：開 <span class="pin-tag" style="top:-6px; right:-6px;">1</span>
+            </div>
+            <span class="pin-tag" style="top:110px; left:156px; right:auto;">3</span>
+          </div>
+          <div class="phone-body" style="background:#fff;">
+            <div class="m-btn m-btn-green" style="position:relative;">👆 手指畫一圈框住農地 <span class="pin-tag">2</span></div>
+            <div class="m-row">
+              <div class="m-btn m-btn-muted" style="font-size:9px;">📍 點地圖設出入口</div>
+              <div class="m-btn m-btn-muted" style="font-size:9px; color:#dc2626; border-color:#dc2626;">🗑 清除</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="visual-notes">
+        <h4>✏️ 圖 6：一筆畫圈 3 秒框完農地</h4>
+        <ul class="callout-list">
+          <li><span class="num">1</span><div><strong>開啟免費台灣段籍線</strong>：先雙指縮放找到田區，右上角預設開啟紅線地籍圖，一眼看清田埂邊界。</div></li>
+          <li><span class="num">2</span><div><strong>按「👆 手指畫一圈」</strong>：按下後地圖自動鎖定不亂滑，用手指沿著田邊隨手畫一圈，放開後自動簡化成最貼合的 <strong>4 個角點</strong>（支援斜向四邊形與梯形）並自動算出分／甲數！</div></li>
+          <li><span class="num">3</span><div><strong>長按黃點直接微調</strong>：畫完若覺得某個角偏了一點，<strong>長按並拖曳</strong>黃色角點（或藍色出入口）就能即時微調，最後按右上角「<strong>✓ 套用</strong>」即可。</div></li>
+        </ul>
+      </div>
+    </div>
+
+  </section>
+  </div>
+
+  <!-- ==================== 第 5 頁：第三章與第四章 ==================== -->
+  <div class="pdf-page">
+  <section>
+    <div class="chapter-header">
+      <div class="ch-tag">CHAPTER 3 • 電腦大螢幕調度、帳務匯出與帳號管理</div>
+      <h2>第三章：電腦網頁管理後台操作指南</h2>
+    </div>
+
+    <p>任何電腦或平板打開瀏覽器前往永久網址 <strong>https://farmer-teams.web.app</strong>，使用維護者帳號（如 <code>admin</code>）登入即可進行大螢幕作業，所有變更 1 秒內同步到全部隊友手機。</p>
+
+    <h3>3.1 農地大螢幕編輯與滑鼠拖曳微調</h3>
+    <ul>
+      <li>左側「<strong>🚜 農地資料</strong>」預設依地主摺疊分類，點開任一農地後，右側大螢幕台灣航照圖（NLSC）會顯示橘色編號角點（<code>1</code>～<code>4</code>）與紅色「入」字出入口。</li>
+      <li><strong>滑鼠按住任一橘色角點直接拖曳</strong>即可微調外框範圍並即時重算分／甲數；<strong>滑鼠右鍵點角點</strong>可刪除單一角點；拖曳紅色「入」字可微調出入口。</li>
+      <li>編輯表單內可直接檢視手機現場拍的照片（點擊可放大預覽），也能從電腦補傳或移除照片。</li>
+      <li>地圖右上角可切換底圖（台灣正射航照圖／Esri 衛星影像／通用電子地圖），以及勾選「<strong>疊加台灣段籍圖</strong>」與「<strong>只看本組</strong>」。</li>
+    </ul>
+
+    <h3>3.2 日期排程調度（依地主一鍵全選）</h3>
+    <ul>
+      <li>切到左側「<strong>📅 日期排程</strong>」選擇日期 → 按「<strong>＋ 批次加入農地</strong>」。</li>
+      <li>選擇作業項目（割稻／耕田／其他）與指派的<strong>作業群組</strong>（第一組／第二組），點擊地主標題旁的「<strong>全選／取消</strong>」即可一次把該地主名下全部農地加入排程。</li>
+      <li>按「<strong>🧭 由近到遠排序</strong>」或上下箭頭調整順序，田裡司機的手機工作卡會立刻跟著換順序。</li>
+    </ul>
+
+    <h3>3.3 團隊群組與成員帳號管理</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:26%;">管理項目</th>
+          <th>操作方式與注意事項</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>🏷️ 作業群組管理</strong></td>
+          <td>於「🚛 團隊與帳號」新增或修改固定搭檔群組（如第一組、第二組）與地圖專屬路線顏色。</td>
+        </tr>
+        <tr>
+          <td><strong>👤 成員帳號管理</strong></td>
+          <td>點「<strong>＋ 新增成員帳號</strong>」輸入登入帳號、顯示姓名與密碼（Firebase 規定密碼<strong>至少 6 碼</strong>）。司機選「<strong>一般使用者</strong>」、幹部選「<strong>維護者</strong>」，並指派所屬群組與車種（不顯示於地圖之行政人員車種請選「<strong>無</strong>」）。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>3.4 一鍵匯出 Excel 報表與資料庫備份／還原</h3>
+    <p>點擊網頁右上角「<strong>📥 匯出 Excel／備份</strong>」可開啟報表與備份中心：</p>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:30%;">功能按鈕</th>
+          <th>用途說明</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>📊 一鍵匯出 Excel（.xls）</strong></td>
+          <td>直接用 Excel、Numbers 或 Google 試算表開啟不亂碼，內含 <strong>3 個工作表</strong>：<br />① <strong>地主彙總</strong>（塊數、總分、總甲對帳用）② <strong>農地明細</strong>（含 Google 導航連結與路況備註）③ <strong>排程與完工紀錄</strong>。</td>
+        </tr>
+        <tr>
+          <td><strong>📄 匯出農地清單（.csv）</strong></td>
+          <td>快速下載純文字表格清單。</td>
+        </tr>
+        <tr>
+          <td><strong>💾 下載 JSON 備份檔 ＆<br />♻️ 立即還原備份檔</strong></td>
+          <td>建議每期農忙結束下載一份 JSON 備份檔留存電腦；萬一誤刪資料可選擇備份檔並勾選確認，一鍵完整還原（會保留原本登入帳號密碼）。</td>
+        </tr>
+      </tbody>
+    </table>
+
+  </section>
+  </div>
+
+  <!-- ==================== 第 6 頁：第四章 FAQ ==================== -->
+  <div class="pdf-page">
+  <section>
+    <div class="chapter-header">
+      <div class="ch-tag">CHAPTER 4 • 現場突發狀況快速排解</div>
+      <h2>第四章：常見問題排查（FAQ）</h2>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q1：田裡收訊很差或突然斷網，完工打卡或記錄的新農地會消失嗎？</div>
+      <p class="faq-a"><strong>不會！</strong>系統採用 Google Firebase 離線持久化快取，無網路時操作會先安全保存在手機本機，等農機開回有 4G/5G 訊號處會自動補傳同步至雲端與電腦。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q2：運穀車沒聽到中文語音播報怎麼辦？</div>
+      <p class="faq-a">請依序檢查：① 手機側邊音量鍵的「<strong>媒體音量</strong>」是否調到最大；② 手機是否開啟了靜音或勿擾模式；③ 到 App 底部「<strong>⚙️ 設定</strong>」確認「🔊 中文語音播報提醒」已開啟，並按「點此測試語音聲音」。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q3：地主換了電話號碼，需要把名下每一塊農地都重新修改嗎？</div>
+      <p class="faq-a"><strong>不用！</strong>只要在「農地資料」點該地主卡片的「✏️ 編輯」修改一次電話，系統會自動把該地主名下全部農地的聯絡電話同步更新。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q4：之後 App 推出新版本怎麼更新？更新或換手機資料會不見嗎？</div>
+      <p class="faq-a">直接從手機的 <strong>Google Play 商店</strong>按下「更新」即可！所有地主、農地、外框、現場照片與排程紀錄都安全儲存在雲端，更新 App 或換新手機重新登入後全部資料都會自動同步回來。</p>
+    </div>
+  </section>
+  </div>
+
+</body>
+</html>
