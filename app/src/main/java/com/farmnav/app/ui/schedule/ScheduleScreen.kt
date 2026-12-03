@@ -121,7 +121,7 @@ fun ScheduleScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
-    // 一般使用者預設 Uber 式「一次一張工作卡」；維護者預設「清單模式」並可自由切換
+    // 一般使用者使用 Uber 式「一次一張工作卡」（全部完工時可切去看完工紀錄）；管控者固定顯示簡潔「排程清單」
     var isSingleCardMode by remember(uiState.isMaintainer) { mutableStateOf(!uiState.isMaintainer) }
     var focusedTaskId by remember(uiState.selectedDate) { mutableStateOf<String?>(null) }
     var confirmCompleteItem by remember { mutableStateOf<ScheduleItemWithField?>(null) }
@@ -202,8 +202,6 @@ fun ScheduleScreen(
                     if (uiState.isMaintainer) {
                         MaintainerScheduleControls(
                             uiState = uiState,
-                            isSingleCardMode = isSingleCardMode,
-                            onChangeSingleCardMode = { isSingleCardMode = it },
                             onFilterGroup = onFilterGroup,
                             onFilterWorkType = onFilterWorkType,
                             onSortByDistance = onSortByDistance
@@ -261,8 +259,6 @@ fun ScheduleScreen(
                     if (uiState.isMaintainer) {
                         MaintainerScheduleControls(
                             uiState = uiState,
-                            isSingleCardMode = isSingleCardMode,
-                            onChangeSingleCardMode = { isSingleCardMode = it },
                             onFilterGroup = onFilterGroup,
                             onFilterWorkType = onFilterWorkType,
                             onSortByDistance = onSortByDistance
@@ -482,8 +478,6 @@ fun ScheduleScreen(
                         item(key = "maintainer_controls") {
                             MaintainerScheduleControls(
                                 uiState = uiState,
-                                isSingleCardMode = isSingleCardMode,
-                                onChangeSingleCardMode = { isSingleCardMode = it },
                                 onFilterGroup = onFilterGroup,
                                 onFilterWorkType = onFilterWorkType,
                                 onSortByDistance = onSortByDistance
@@ -558,8 +552,6 @@ fun ScheduleScreen(
 @Composable
 private fun MaintainerScheduleControls(
     uiState: FarmUiState,
-    isSingleCardMode: Boolean,
-    onChangeSingleCardMode: (Boolean) -> Unit,
     onFilterGroup: (String?) -> Unit,
     onFilterWorkType: (WorkType?) -> Unit,
     onSortByDistance: () -> Unit
@@ -569,74 +561,53 @@ private fun MaintainerScheduleControls(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(
-                selected = !isSingleCardMode,
-                onClick = { onChangeSingleCardMode(false) },
-                label = { Text("📋 排程清單", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+                selected = uiState.groupFilterId == null,
+                onClick = { onFilterGroup(null) },
+                label = { Text("全部組別", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
             )
-            FilterChip(
-                selected = isSingleCardMode,
-                onClick = { onChangeSingleCardMode(true) },
-                label = { Text("🚗 一次一張", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
-            )
-            if (!isSingleCardMode) {
-                Spacer(Modifier.weight(1f))
-                OutlinedButton(
-                    onClick = onSortByDistance,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Default.NearMe, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("距離排序", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                }
+            uiState.groups.forEach { g ->
+                FilterChip(
+                    selected = uiState.groupFilterId == g.id,
+                    onClick = { onFilterGroup(g.id) },
+                    label = { Text(g.name, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                )
+            }
+            OutlinedButton(
+                onClick = onSortByDistance,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Icon(Icons.Default.NearMe, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("距離排序", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
 
-        if (!isSingleCardMode) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = uiState.workTypeFilter == null,
+                onClick = { onFilterWorkType(null) },
+                label = { Text("全部作業", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            )
+            WorkType.entries.forEach { wt ->
                 FilterChip(
-                    selected = uiState.groupFilterId == null,
-                    onClick = { onFilterGroup(null) },
-                    label = { Text("全部組別", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    selected = uiState.workTypeFilter == wt,
+                    onClick = { onFilterWorkType(wt) },
+                    label = { Text(wt.label, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                 )
-                uiState.groups.forEach { g ->
-                    FilterChip(
-                        selected = uiState.groupFilterId == g.id,
-                        onClick = { onFilterGroup(g.id) },
-                        label = { Text(g.name, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = uiState.workTypeFilter == null,
-                    onClick = { onFilterWorkType(null) },
-                    label = { Text("全部作業", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-                )
-                WorkType.entries.forEach { wt ->
-                    FilterChip(
-                        selected = uiState.workTypeFilter == wt,
-                        onClick = { onFilterWorkType(wt) },
-                        label = { Text(wt.label, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
-                    )
-                }
             }
         }
     }
@@ -1016,46 +987,48 @@ private fun ScheduleTaskCard(
                 }
             }
 
-            // 第一排 64dp 超大按鈕：開始/完工 ＋ 開導航
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                when (item.task.status) {
-                    TaskStatus.PENDING -> {
-                        FarmActionButton(
-                            text = "開始作業",
-                            icon = Icons.Default.PlayArrow,
-                            containerColor = FarmColors.WorkingBlue,
-                            onClick = { onChangeStatus(TaskStatus.IN_PROGRESS) },
-                            modifier = Modifier.weight(1f)
-                        )
+            // 僅非管控者顯示操作按鈕；管控者清單卡片保持精簡，專注於排程檢視、排序與管理
+            if (!isMaintainer) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    when (item.task.status) {
+                        TaskStatus.PENDING -> {
+                            FarmActionButton(
+                                text = "開始作業",
+                                icon = Icons.Default.PlayArrow,
+                                containerColor = FarmColors.WorkingBlue,
+                                onClick = { onChangeStatus(TaskStatus.IN_PROGRESS) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        TaskStatus.IN_PROGRESS -> {
+                            FarmActionButton(
+                                text = "完工打卡",
+                                icon = Icons.Default.CheckCircle,
+                                containerColor = FarmColors.FieldGreen,
+                                onClick = { onChangeStatus(TaskStatus.COMPLETED) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        TaskStatus.COMPLETED -> {
+                            FarmOutlinedActionButton(
+                                text = "復原待做",
+                                icon = Icons.Default.Replay,
+                                onClick = { onChangeStatus(TaskStatus.PENDING) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
-                    TaskStatus.IN_PROGRESS -> {
-                        FarmActionButton(
-                            text = "完工打卡",
-                            icon = Icons.Default.CheckCircle,
-                            containerColor = FarmColors.FieldGreen,
-                            onClick = { onChangeStatus(TaskStatus.COMPLETED) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    TaskStatus.COMPLETED -> {
-                        FarmOutlinedActionButton(
-                            text = "復原待做",
-                            icon = Icons.Default.Replay,
-                            onClick = { onChangeStatus(TaskStatus.PENDING) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
 
-                FarmOutlinedActionButton(
-                    text = "開導航",
-                    icon = Icons.Default.Navigation,
-                    onClick = onNavigate,
-                    modifier = Modifier.weight(0.9f)
-                )
+                    FarmOutlinedActionButton(
+                        text = "開導航",
+                        icon = Icons.Default.Navigation,
+                        onClick = onNavigate,
+                        modifier = Modifier.weight(0.9f)
+                    )
+                }
             }
         }
     }
