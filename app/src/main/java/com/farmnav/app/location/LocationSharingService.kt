@@ -84,8 +84,9 @@ class LocationSharingService : Service() {
             }
         }
 
-        val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 10_000L)
-            .setMinUpdateIntervalMillis(5_000L)
+        val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 60_000L)
+            .setMinUpdateIntervalMillis(30_000L)
+            .setMinUpdateDistanceMeters(30f)
             .build()
         fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
         return START_STICKY
