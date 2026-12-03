@@ -484,7 +484,7 @@ class LocalFarmNavRepository(
                 groupId = "group-2",
                 scheduledDate = today,
                 cropSeason = "2026 二期稻",
-                workType = WorkType.TILLING.name,
+                workType = WorkType.SOWING.name,
                 sortOrder = 3,
                 status = TaskStatus.COMPLETED.name,
                 assignedVehicleId = "sim-tractor-1",

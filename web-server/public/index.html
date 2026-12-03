@@ -47,7 +47,7 @@
       <span class="brand-icon">🌾</span>
       <div>
         <h1>農地排程導航 — 網頁調度與編輯後台</h1>
-        <p class="subtitle">與 Android App 雙向即時同步 • 大螢幕畫田框、排程、調度載穀車</p>
+        <p class="subtitle">與 Android App 雙向即時同步 • 大螢幕畫田框、排程、即時掌握農機</p>
       </div>
     </div>
 
@@ -223,11 +223,10 @@
           </select>
           <select id="workTypeFilter" class="input select-sm">
             <option value="ALL">全部作業</option>
+            <option value="SOWING">播種</option>
             <option value="HARVEST">割稻</option>
-            <option value="TILLING">耕田／打田</option>
-            <option value="OTHER">其他農務</option>
           </select>
-          <button class="btn btn-outline btn-sm maintainer-only" id="btnSortDistance">🧭 由近到遠排序</button>
+          <button class="btn btn-outline btn-sm maintainer-only" id="btnSortDistance">🧭 最短路線排序</button>
           <button class="btn btn-primary btn-sm maintainer-only" id="btnOpenBatchAdd">＋ 批次加入農地</button>
         </div>
 
@@ -308,10 +307,10 @@
                 <label>
                   預設車種角色
                   <select id="editUserVehicleRole" class="input">
-                    <option value="NONE">無（不綁農機／不顯示於地圖）</option>
+                    <option value="NONE">管理者（不顯示於地圖）</option>
+                    <option value="TRACTOR">播稻機</option>
                     <option value="HARVESTER">割稻機</option>
                     <option value="GRAIN_TRUCK">載稻車</option>
-                    <option value="TRACTOR">耕耘機</option>
                   </select>
                 </label>
               </div>
@@ -349,8 +348,9 @@
               <label>
                 車種角色
                 <select id="editVehicleRole" class="input">
+                  <option value="NONE">管理者</option>
+                  <option value="TRACTOR">播稻機</option>
                   <option value="HARVESTER">割稻機</option>
-                  <option value="TRACTOR">耕耘機</option>
                   <option value="GRAIN_TRUCK">載稻車</option>
                 </select>
               </label>
@@ -368,9 +368,6 @@
 
         <h4 class="section-heading">團隊車輛狀態（即時同步 App 定位）</h4>
         <div id="vehicleList" class="card-list"></div>
-
-        <h4 class="section-heading">近期載穀呼叫紀錄</h4>
-        <div id="pickupHistoryList" class="card-list"></div>
       </section>
     </aside>
 
@@ -403,7 +400,6 @@
         <span><i class="swatch swatch-pending"></i>待作業</span>
         <span><i class="swatch swatch-progress"></i>作業中</span>
         <span><i class="swatch swatch-done"></i>已完成</span>
-        <span><i class="swatch swatch-alert"></i>呼叫載穀</span>
         <span><i class="swatch swatch-none"></i>未排程</span>
       </div>
     </section>
@@ -421,9 +417,8 @@
           <label>
             作業項目
             <select id="batchWorkType" class="input">
-              <option value="HARVEST">割稻</option>
-              <option value="TILLING">耕田／打田</option>
-              <option value="OTHER">其他農務</option>
+              <option value="SOWING">播種</option>
+              <option value="HARVEST" selected>割稻</option>
             </select>
           </label>
           <label>

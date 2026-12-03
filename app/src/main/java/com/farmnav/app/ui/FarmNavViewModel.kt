@@ -80,6 +80,7 @@ class FarmNavViewModel(
 
     private var simJob: Job? = null
     private val announcedPickupIds = mutableSetOf<String>()
+    private val nearFieldSinceMs = mutableMapOf<String, Long>()
 
     private val groupsFlow = repository.observeGroups()
     private val landownersFlow = repository.observeLandowners()
@@ -221,6 +222,54 @@ class FarmNavViewModel(
                     }
             }
         }
+        // 現場司機自動開始作業：今日排程中任何待作業農地，只要在 120 公尺內停留滿 3 分鐘，即自動切為「作業中」
+        viewModelScope.launch {
+            while (isActive) {
+                evaluateAutoStartNearbyTasks()
+                delay(15_000L)
+            }
+        }
+    }
+
+    private suspend fun evaluateAutoStartNearbyTasks() {
+        val state = uiState.value
+        val session = state.authSession ?: run {
+            nearFieldSinceMs.clear()
+            return
+        }
+        if (session.isMaintainer) {
+            nearFieldSinceMs.clear()
+            return
+        }
+        val self = state.selfVehicle ?: return
+        if (!self.isOnline || !self.isSharingLocation) return
+
+        val now = System.currentTimeMillis()
+        val pendingToday = state.allTodayItemsWithField.filter { item ->
+            item.task.status == TaskStatus.PENDING &&
+                (session.groupId == null || item.task.groupId == null || item.task.groupId == session.groupId)
+        }
+        val activeIds = pendingToday.map { it.task.id }.toSet()
+        nearFieldSinceMs.keys.retainAll(activeIds)
+
+        for (item in pendingToday) {
+            val distMeters = GeoUtils.distanceToFieldMeters(self.lat, self.lng, item.field)
+            if (distMeters <= AUTO_START_RADIUS_METERS) {
+                val firstSeen = nearFieldSinceMs.getOrPut(item.task.id) { now }
+                if (now - firstSeen >= AUTO_START_DWELL_MS) {
+                    nearFieldSinceMs.remove(item.task.id)
+                    repository.updateTaskStatus(
+                        taskId = item.task.id,
+                        newStatus = TaskStatus.IN_PROGRESS,
+                        actorVehicleId = self.id,
+                        actorVehicleName = self.displayName
+                    )
+                    _statusMessage.value = "已偵測停留在「${item.field.name}」滿 3 分鐘，自動開始作業"
+                }
+            } else {
+                nearFieldSinceMs.remove(item.task.id)
+            }
+        }
     }
 
     fun setVoiceAlertEnabled(enabled: Boolean) {
@@ -234,7 +283,7 @@ class FarmNavViewModel(
     }
 
     fun announceSpeech(message: String) {
-        if (uiState.value.voiceAlertEnabled && message.isNotBlank()) {
+        if (message.isNotBlank()) {
             voiceAnnouncer?.speak(message)
         }
     }
@@ -265,6 +314,7 @@ class FarmNavViewModel(
             simJob?.cancel()
             _isSimMoving.value = false
             announcedPickupIds.clear()
+            nearFieldSinceMs.clear()
             repository.logout()
             _loginError.value = null
             _statusMessage.value = "已登出帳號"
@@ -467,22 +517,50 @@ class FarmNavViewModel(
         }
     }
 
-    fun sortScheduleByDistance() {
+    fun sortScheduleByDistance(
+        startFromFirstItem: Boolean = true,
+        preferSameOwner: Boolean = true
+    ) {
         viewModelScope.launch {
-            val liveLoc = locationTracker.getCurrentLocationOrNull()
-            val self = uiState.value.selfVehicle
-            val originLat = liveLoc?.lat ?: self?.lat ?: 23.7965
-            val originLng = liveLoc?.lng ?: self?.lng ?: 120.4640
-            if (liveLoc != null) {
-                repository.updateSelfLocation(liveLoc.lat, liveLoc.lng)
+            val items = uiState.value.scheduleItems
+            if (items.size <= 1) {
+                _statusMessage.value = "排程至少需要 2 塊農地才能規劃最短路線"
+                return@launch
             }
-            val sorted = GeoUtils.sortScheduleByDistance(
-                items = uiState.value.scheduleItems,
+            var originLat: Double? = null
+            var originLng: Double? = null
+            if (!startFromFirstItem) {
+                val liveLoc = locationTracker.getCurrentLocationOrNull()
+                val self = uiState.value.selfVehicle
+                originLat = liveLoc?.lat ?: self?.lat ?: 23.7965
+                originLng = liveLoc?.lng ?: self?.lng ?: 120.4640
+                if (liveLoc != null) {
+                    repository.updateSelfLocation(liveLoc.lat, liveLoc.lng)
+                }
+            }
+            val result = GeoUtils.optimizeShortestRoute(
+                items = items,
+                startFromFirstItem = startFromFirstItem,
                 originLat = originLat,
-                originLng = originLng
+                originLng = originLng,
+                preferSameOwner = preferSameOwner
             )
-            repository.updateTaskOrder(sorted.map { it.task.id })
-            _statusMessage.value = "已依目前位置由近到遠重新排序"
+            repository.updateTaskOrder(result.orderedItems.map { it.task.id })
+            val savedKm = result.beforeKm - result.afterKm
+            _statusMessage.value = if (savedKm >= 0.05) {
+                String.format(
+                    java.util.Locale.TAIWAN,
+                    "已排好最短路線！總移動距離由 %.1f 公里縮短為 %.1f 公里",
+                    result.beforeKm,
+                    result.afterKm
+                )
+            } else {
+                String.format(
+                    java.util.Locale.TAIWAN,
+                    "已是最佳最短路線！（預估總移動 %.1f 公里）",
+                    result.afterKm
+                )
+            }
         }
     }
 
@@ -605,6 +683,9 @@ class FarmNavViewModel(
     }
 
     companion object {
+        private const val AUTO_START_RADIUS_METERS = 120.0
+        private const val AUTO_START_DWELL_MS = 3 * 60 * 1000L
+
         fun defaultCropSeason(date: LocalDate): String {
             val half = if (date.monthValue <= 6) "一期稻" else "二期稻"
             return "${date.year} $half"

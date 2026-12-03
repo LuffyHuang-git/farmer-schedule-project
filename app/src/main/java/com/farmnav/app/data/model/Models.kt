@@ -9,13 +9,14 @@ data class LatLngPoint(
 )
 
 enum class WorkType(val label: String) {
-    HARVEST("割稻"),
-    TILLING("耕田／打田"),
-    OTHER("其他農務");
+    SOWING("播種"),
+    HARVEST("割稻");
 
     companion object {
-        fun fromName(name: String): WorkType =
-            entries.firstOrNull { it.name == name } ?: HARVEST
+        fun fromName(name: String): WorkType = when (name) {
+            "SOWING", "TILLING" -> SOWING
+            else -> HARVEST
+        }
     }
 }
 
@@ -81,9 +82,9 @@ data class AuthSession(
 }
 
 enum class VehicleRole(val label: String, val shortBadge: String) {
-    NONE("無", "無"),
+    NONE("管理者", "管"),
+    TRACTOR("播稻機", "播"),
     HARVESTER("割稻機", "割"),
-    TRACTOR("耕耘機", "耕"),
     GRAIN_TRUCK("載稻車", "載");
 
     companion object {

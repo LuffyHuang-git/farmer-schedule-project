@@ -366,6 +366,7 @@ class FirebaseFarmNavRepository(
                     "displayName" to session.displayName,
                     "role" to session.vehicleRole.name,
                     "groupId" to session.groupId,
+                    "isSharingLocation" to true,
                     "isOnline" to isOnline,
                     "lastSeenAt" to now
                 )

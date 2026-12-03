@@ -1,7 +1,9 @@
 package com.farmnav.app.domain
 
+import com.farmnav.app.data.model.FieldPlot
 import com.farmnav.app.data.model.LatLngPoint
 import com.farmnav.app.data.model.ScheduleItemWithField
+import com.farmnav.app.data.model.TaskStatus
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -66,6 +68,11 @@ object GeoUtils {
         }
     }
 
+    fun formatAreaFenOnly(fen: Double): String {
+        if (fen <= 0.0) return "未填面積"
+        return String.format(Locale.TAIWAN, "%.1f 分", fen)
+    }
+
     /**
      * Haversine 公式計算兩點間直線距離（公里）。
      */
@@ -104,12 +111,150 @@ object GeoUtils {
             .sortedBy { it.distanceKm ?: Double.MAX_VALUE }
     }
 
+    data class RouteOptimizationResult(
+        val orderedItems: List<ScheduleItemWithField>,
+        val beforeKm: Double,
+        val afterKm: Double
+    )
+
+    /**
+     * 整日農機最短路徑規劃（連鎖最近點 Nearest Neighbor ＋ 2-opt 消除折返交叉）：
+     * - 已完工（COMPLETED）的農地鎖定不動，只重排未完工農地。
+     * - startFromFirstItem = true 時固定未完工第 1 塊為起點；false 時以 (originLat, originLng) 為起點。
+     * - preferSameOwner = true 時對同地主給予 150 公尺距離加權折扣，順路時優先連著割完。
+     */
+    fun optimizeShortestRoute(
+        items: List<ScheduleItemWithField>,
+        startFromFirstItem: Boolean,
+        originLat: Double? = null,
+        originLng: Double? = null,
+        preferSameOwner: Boolean = true
+    ): RouteOptimizationResult {
+        val completed = items.filter { it.task.status == TaskStatus.COMPLETED }
+        val remaining = items.filter { it.task.status != TaskStatus.COMPLETED }
+        if (remaining.size <= 1) {
+            return RouteOptimizationResult(items, 0.0, 0.0)
+        }
+
+        val useOrigin = !startFromFirstItem && originLat != null && originLng != null
+
+        fun isSameOwner(a: FieldPlot, b: FieldPlot): Boolean {
+            if (!a.landownerId.isNullOrBlank() && a.landownerId == b.landownerId) return true
+            val nameA = a.ownerName.trim()
+            val nameB = b.ownerName.trim()
+            return nameA.isNotBlank() && nameA.equals(nameB, ignoreCase = true)
+        }
+
+        fun realDist(a: ScheduleItemWithField, b: ScheduleItemWithField): Double =
+            distanceKm(a.field.entryLat, a.field.entryLng, b.field.entryLat, b.field.entryLng)
+
+        fun effectiveCost(a: ScheduleItemWithField, b: ScheduleItemWithField): Double {
+            val d = realDist(a, b)
+            return if (preferSameOwner && isSameOwner(a.field, b.field)) {
+                (d - 0.15).coerceAtLeast(0.0)
+            } else {
+                d
+            }
+        }
+
+        fun totalRealKm(seq: List<ScheduleItemWithField>): Double {
+            if (seq.isEmpty()) return 0.0
+            var total = if (useOrigin) {
+                distanceKm(originLat!!, originLng!!, seq[0].field.entryLat, seq[0].field.entryLng)
+            } else {
+                0.0
+            }
+            for (i in 0 until seq.lastIndex) {
+                total += realDist(seq[i], seq[i + 1])
+            }
+            return total
+        }
+
+        fun totalEffectiveCost(seq: List<ScheduleItemWithField>): Double {
+            if (seq.isEmpty()) return 0.0
+            var total = if (useOrigin) {
+                distanceKm(originLat!!, originLng!!, seq[0].field.entryLat, seq[0].field.entryLng)
+            } else {
+                0.0
+            }
+            for (i in 0 until seq.lastIndex) {
+                total += effectiveCost(seq[i], seq[i + 1])
+            }
+            return total
+        }
+
+        val beforeKm = totalRealKm(remaining)
+
+        // 1. Nearest Neighbor 初始路徑
+        val unvisited = remaining.toMutableList()
+        val path = mutableListOf<ScheduleItemWithField>()
+        val firstIdx = if (useOrigin) {
+            unvisited.indices.minByOrNull { idx ->
+                distanceKm(originLat!!, originLng!!, unvisited[idx].field.entryLat, unvisited[idx].field.entryLng)
+            } ?: 0
+        } else {
+            0
+        }
+        path.add(unvisited.removeAt(firstIdx))
+
+        while (unvisited.isNotEmpty()) {
+            val current = path.last()
+            val nextIdx = unvisited.indices.minByOrNull { idx ->
+                effectiveCost(current, unvisited[idx])
+            } ?: 0
+            path.add(unvisited.removeAt(nextIdx))
+        }
+
+        // 2. 2-opt 迭代消除折返與交叉路段
+        val startFixedIdx = if (useOrigin) 0 else 1
+        var improved = true
+        var guard = 0
+        while (improved && guard < 100) {
+            improved = false
+            guard++
+            var bestCost = totalEffectiveCost(path)
+            for (i in startFixedIdx until path.size - 1) {
+                for (k in i + 1 until path.size) {
+                    val candidate = path.toMutableList()
+                    candidate.subList(i, k + 1).reverse()
+                    val candCost = totalEffectiveCost(candidate)
+                    if (candCost + 1e-6 < bestCost) {
+                        path.clear()
+                        path.addAll(candidate)
+                        bestCost = candCost
+                        improved = true
+                    }
+                }
+            }
+        }
+
+        val afterKm = totalRealKm(path)
+        return RouteOptimizationResult(
+            orderedItems = completed + path,
+            beforeKm = beforeKm,
+            afterKm = afterKm
+        )
+    }
+
     fun calculateCentroid(points: List<LatLngPoint>): LatLngPoint? {
         if (points.isEmpty()) return null
         return LatLngPoint(
             lat = points.map { it.lat }.average(),
             lng = points.map { it.lng }.average()
         )
+    }
+
+    /**
+     * 計算目前座標距離一塊農地（出入口、中心點與各角點取最近值）的直線距離（公尺），
+     * 用於「到達田地 120 公尺內停留 3 分鐘自動開始作業」判定。
+     */
+    fun distanceToFieldMeters(lat: Double, lng: Double, field: FieldPlot): Double {
+        val candidates = buildList {
+            add(LatLngPoint(field.entryLat, field.entryLng))
+            calculateCentroid(field.polygon)?.let { add(it) }
+            addAll(field.polygon)
+        }
+        return candidates.minOf { pt -> distanceKm(lat, lng, pt.lat, pt.lng) * 1000.0 }
     }
 
     /**

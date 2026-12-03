@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -162,95 +163,20 @@ fun TeamSimScreen(
             }
         }
 
-        // 2. 中文語音播報大開關（50～60 歲長輩最核心功能）
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = FarmColors.FieldGreenLight),
-            border = BorderStroke(2.dp, FarmColors.FieldGreen)
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "🔊 中文語音播報提醒",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = FarmColors.FieldGreenDark
-                        )
-                        Text(
-                            text = "同組呼叫「快滿了」或「滿了」時自動大聲唸出田名",
-                            fontSize = 16.sp,
-                            color = FarmColors.InkBlack
-                        )
-                    }
-                    Switch(
-                        checked = uiState.voiceAlertEnabled,
-                        onCheckedChange = onToggleVoiceAlert
+        // 2. 維護者專屬：自訂本機名稱與車種選項（中文語音播報與即時位置共享改為背景預設常駐開啟）
+        if (uiState.isMaintainer) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                border = BorderStroke(1.5.dp, Color(0xFFD1D5DB))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "本機車輛設定",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = FarmColors.InkBlack
                     )
-                }
-
-                FarmOutlinedActionButton(
-                    text = "點此測試語音聲音",
-                    icon = Icons.AutoMirrored.Filled.VolumeUp,
-                    onClick = onTestVoice,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        // 3. 即時位置共享大開關（一般使用者直接用大字開關即可，不需填複雜表單）
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = BorderStroke(1.5.dp, Color(0xFFD1D5DB))
-        ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "📍 開啟即時位置共享",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = FarmColors.InkBlack
-                        )
-                        Text(
-                            text = "作業中開啟讓搭檔看得到你在哪；收工關閉省電",
-                            fontSize = 16.sp,
-                            color = FarmColors.NeutralGray
-                        )
-                    }
-                    Switch(
-                        checked = isSharing,
-                        onCheckedChange = { checked ->
-                            isSharing = checked
-                            val nameToSave = displayName.ifBlank { uiState.authSession?.displayName ?: "我的農機" }
-                            onSaveSelfProfile(nameToSave, selectedRole, checked)
-                            if (checked) {
-                                val perms = buildList {
-                                    add(Manifest.permission.ACCESS_FINE_LOCATION)
-                                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        add(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                }
-                                permissionLauncher.launch(perms.toTypedArray())
-                            } else {
-                                LocationSharingService.stop(context)
-                            }
-                        }
-                    )
-                }
-
-                // 僅維護者顯示自訂本機名稱與車種選項
-                if (uiState.isMaintainer) {
                     OutlinedTextField(
                         value = displayName,
                         onValueChange = { displayName = it },
@@ -259,12 +185,17 @@ fun TeamSimScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         VehicleRole.entries.forEach { role ->
                             FilterChip(
                                 selected = selectedRole == role,
                                 onClick = { selectedRole = role },
-                                label = { Text(role.label) }
+                                label = { Text(role.label, maxLines = 1, softWrap = false) }
                             )
                         }
                     }
@@ -272,7 +203,7 @@ fun TeamSimScreen(
                     FarmActionButton(
                         text = "儲存本機車輛設定",
                         icon = Icons.Default.Save,
-                        onClick = { onSaveSelfProfile(displayName, selectedRole, isSharing) },
+                        onClick = { onSaveSelfProfile(displayName, selectedRole, true) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }

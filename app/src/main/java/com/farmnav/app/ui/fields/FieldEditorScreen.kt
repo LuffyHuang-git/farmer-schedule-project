@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -91,6 +93,7 @@ import com.farmnav.app.ui.FarmNavViewModel
 import com.farmnav.app.ui.components.ApiKeyNoticeBanner
 import com.farmnav.app.ui.components.FarmActionButton
 import com.farmnav.app.ui.components.FarmOutlinedActionButton
+import com.farmnav.app.ui.components.SingleLineButtonText
 import com.farmnav.app.ui.components.FieldPhotoThumbnail
 import com.farmnav.app.ui.components.isGoogleMapsApiKeyConfigured
 import com.farmnav.app.ui.theme.FarmColors
@@ -1018,13 +1021,14 @@ private fun PolygonDrawerFullScreen(
                             contentColor = if (showCadastralLines) Color.White else FarmColors.InkBlack
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark)
+                        border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(
-                            text = if (showCadastralLines) " 地籍線：開" else " 地籍線：關",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold
+                        Spacer(Modifier.width(4.dp))
+                        SingleLineButtonText(
+                            text = if (showCadastralLines) "地籍線：開" else "地籍線：關",
+                            fontSize = 14.sp
                         )
                     }
                     Button(
@@ -1034,10 +1038,12 @@ private fun PolygonDrawerFullScreen(
                             contentColor = FarmColors.InkBlack
                         ),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.5.dp, Color(0xFFCBD5E1))
+                        border = BorderStroke(1.5.dp, Color(0xFFCBD5E1)),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Icon(Icons.Default.MyLocation, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(" 回出入口", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.width(4.dp))
+                        SingleLineButtonText("回出入口", fontSize = 14.sp)
                     }
                 }
             }
@@ -1077,12 +1083,14 @@ private fun PolygonDrawerFullScreen(
                         ) {
                             OutlinedButton(
                                 onClick = { modeSetEntry = !modeSetEntry },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 modifier = Modifier.weight(1.3f)
                             ) {
                                 Icon(Icons.Default.EditLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = if (modeSetEntry) " 取消設出入口" else " 點地圖設出入口",
-                                    fontSize = 15.sp,
+                                Spacer(Modifier.width(4.dp))
+                                SingleLineButtonText(
+                                    text = if (modeSetEntry) "取消設出入口" else "點地圖設出入口",
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1094,10 +1102,12 @@ private fun PolygonDrawerFullScreen(
                                 },
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = FarmColors.AlertRed),
                                 border = BorderStroke(1.dp, FarmColors.AlertRed),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 modifier = Modifier.weight(0.8f)
                             ) {
                                 Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Text(" 清除", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.width(4.dp))
+                                SingleLineButtonText("清除", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }

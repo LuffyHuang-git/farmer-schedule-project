@@ -84,16 +84,15 @@ fun FarmNavApp(viewModel: FarmNavViewModel) {
         }
     }
 
-    // 登入或重開 App 時，只要車輛設定為開啟位置共享，即自動啟動定位共享服務（不需進設定關再開）
+    // 登入或重開 App 時，只要有綁定車種即預設自動開啟即時位置共享（不需手動開關）
     val currentSession = uiState.authSession
-    val selfSharing = uiState.selfVehicle?.isSharingLocation
-    LaunchedEffect(currentSession?.userId, currentSession?.vehicleRole, selfSharing) {
+    LaunchedEffect(currentSession?.userId, currentSession?.vehicleRole) {
         if (currentSession == null) {
             LocationSharingService.stop(context)
             promptedLocationForUid = null
             return@LaunchedEffect
         }
-        val shouldShare = currentSession.vehicleRole != VehicleRole.NONE && (selfSharing ?: true)
+        val shouldShare = currentSession.vehicleRole != VehicleRole.NONE
         if (!shouldShare) {
             LocationSharingService.stop(context)
             return@LaunchedEffect
@@ -184,8 +183,10 @@ fun FarmNavApp(viewModel: FarmNavViewModel) {
                             label = {
                                 Text(
                                     text = label,
-                                    fontSize = if (uiState.isMaintainer) 14.sp else 16.sp,
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontSize = if (uiState.isMaintainer) 13.sp else 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         )
@@ -226,7 +227,12 @@ fun FarmNavApp(viewModel: FarmNavViewModel) {
                         onSelectToday = { viewModel.selectDate(LocalDate.now()) },
                         onFilterWorkType = { viewModel.setWorkTypeFilter(it) },
                         onFilterGroup = { viewModel.setGroupFilter(it) },
-                        onSortByDistance = { viewModel.sortScheduleByDistance() },
+                        onSortByDistance = { startFromFirst, preferSameOwner ->
+                            viewModel.sortScheduleByDistance(
+                                startFromFirstItem = startFromFirst,
+                                preferSameOwner = preferSameOwner
+                            )
+                        },
                         onMoveTask = { from, to -> viewModel.moveTask(from, to) },
                         onUpdateTaskStatus = { tid, status -> viewModel.updateTaskStatus(tid, status) },
                         onDeleteTask = { viewModel.deleteTask(it) },

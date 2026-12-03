@@ -93,6 +93,7 @@ import com.farmnav.app.ui.components.FarmActionButton
 import com.farmnav.app.ui.components.FarmOutlinedActionButton
 import com.farmnav.app.ui.components.GroupBadge
 import com.farmnav.app.ui.components.PickupStatusBadge
+import com.farmnav.app.ui.components.SingleLineButtonText
 import com.farmnav.app.ui.components.TaskStatusBadge
 import com.farmnav.app.ui.theme.FarmColors
 import kotlinx.coroutines.delay
@@ -108,7 +109,7 @@ fun ScheduleScreen(
     onSelectToday: () -> Unit,
     onFilterWorkType: (WorkType?) -> Unit,
     onFilterGroup: (String?) -> Unit,
-    onSortByDistance: () -> Unit,
+    onSortByDistance: (startFromFirstItem: Boolean, preferSameOwner: Boolean) -> Unit,
     onMoveTask: (Int, Int) -> Unit,
     onUpdateTaskStatus: (String, TaskStatus) -> Unit,
     onDeleteTask: (String) -> Unit,
@@ -121,6 +122,7 @@ fun ScheduleScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var showRouteOptDialog by remember { mutableStateOf(false) }
     // 一般使用者使用 Uber 式「一次一張工作卡」（全部完工時可切去看完工紀錄）；管控者固定顯示簡潔「排程清單」
     var isSingleCardMode by remember(uiState.isMaintainer) { mutableStateOf(!uiState.isMaintainer) }
     var focusedTaskId by remember(uiState.selectedDate) { mutableStateOf<String?>(null) }
@@ -204,7 +206,7 @@ fun ScheduleScreen(
                             uiState = uiState,
                             onFilterGroup = onFilterGroup,
                             onFilterWorkType = onFilterWorkType,
-                            onSortByDistance = onSortByDistance
+                            onSortByDistance = { showRouteOptDialog = true }
                         )
                     }
                     Surface(
@@ -261,7 +263,7 @@ fun ScheduleScreen(
                             uiState = uiState,
                             onFilterGroup = onFilterGroup,
                             onFilterWorkType = onFilterWorkType,
-                            onSortByDistance = onSortByDistance
+                            onSortByDistance = { showRouteOptDialog = true }
                         )
                     }
                     // 頂部進度列：第幾塊 ＋ 平滑進度條 ＋ 已完成／未完成面積（分）
@@ -402,7 +404,7 @@ fun ScheduleScreen(
                                         "${finishing.field.name}已完工！太棒了，今天排定的農地全部完成了！"
                                     }
                                     onAnnounceSpeech(speech)
-                                    delay(620L)
+                                    delay(2_000L)
                                     onUpdateTaskStatus(finishing.task.id, TaskStatus.COMPLETED)
                                     focusedTaskId = nextItem?.task?.id
                                     stampingTaskId = null
@@ -480,7 +482,7 @@ fun ScheduleScreen(
                                 uiState = uiState,
                                 onFilterGroup = onFilterGroup,
                                 onFilterWorkType = onFilterWorkType,
-                                onSortByDistance = onSortByDistance
+                                onSortByDistance = { showRouteOptDialog = true }
                             )
                         }
                     }
@@ -532,6 +534,103 @@ fun ScheduleScreen(
                     .padding(16.dp)
             )
         }
+    }
+
+    if (showRouteOptDialog) {
+        var startFromFirst by remember { mutableStateOf(true) }
+        var preferSameOwner by remember { mutableStateOf(true) }
+        val firstFieldName = uiState.scheduleItems
+            .firstOrNull { it.task.status != TaskStatus.COMPLETED }
+            ?.field?.name
+
+        AlertDialog(
+            onDismissRequest = { showRouteOptDialog = false },
+            title = { Text("一鍵排最短路線", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "系統會自動用「連鎖最近點＋解交叉」算出整天移動公里數最短的順序（已完工農地不動）。",
+                        fontSize = 14.sp,
+                        color = FarmColors.NeutralGray
+                    )
+                    Text("出發起點：", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                    Surface(
+                        color = if (startFromFirst) FarmColors.FieldGreenLight else Color(0xFFF8FAFC),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            if (startFromFirst) 2.dp else 1.dp,
+                            if (startFromFirst) FarmColors.FieldGreenDark else Color(0xFFCBD5E1)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { startFromFirst = true }
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "🚩 從目前第 1 塊田出發（推薦）",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = FarmColors.InkBlack
+                            )
+                            Text(
+                                text = if (firstFieldName != null) "固定「$firstFieldName」為首站，其餘順路串接" else "固定首站，其餘順路串接",
+                                fontSize = 13.sp,
+                                color = FarmColors.NeutralGray
+                            )
+                        }
+                    }
+                    Surface(
+                        color = if (!startFromFirst) FarmColors.FieldGreenLight else Color(0xFFF8FAFC),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(
+                            if (!startFromFirst) 2.dp else 1.dp,
+                            if (!startFromFirst) FarmColors.FieldGreenDark else Color(0xFFCBD5E1)
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { startFromFirst = false }
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Text(
+                                text = "📍 從我目前位置出發",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = FarmColors.InkBlack
+                            )
+                            Text(
+                                text = "以手機目前 GPS 當起點，從最近那塊一路排下去",
+                                fontSize = 13.sp,
+                                color = FarmColors.NeutralGray
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { preferSameOwner = !preferSameOwner }
+                    ) {
+                        Checkbox(checked = preferSameOwner, onCheckedChange = { preferSameOwner = it })
+                        Text("優先把同地主的鄰近農地連在一起", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showRouteOptDialog = false
+                        onSortByDistance(startFromFirst, preferSameOwner)
+                    }
+                ) {
+                    Text("開始排最短路線", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = FarmColors.FieldGreenDark)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRouteOptDialog = false }) {
+                    Text("取消", fontSize = 15.sp)
+                }
+            }
+        )
     }
 
     if (showAddDialog) {
@@ -587,7 +686,7 @@ private fun MaintainerScheduleControls(
             ) {
                 Icon(Icons.Default.NearMe, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("距離排序", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                Text("最短路線", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
             }
         }
 
@@ -635,28 +734,26 @@ private fun DailyProgressSummaryCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
+                SingleLineButtonText(
                     text = if (remainingCount > 0) {
                         "目前第 ${completedCount + 1} / $totalCount 塊"
                     } else {
                         "全部 $totalCount 塊皆已完工"
                     },
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp,
                     color = FarmColors.FieldGreenDark
                 )
-                Text(
+                SingleLineButtonText(
                     text = if (remainingCount > 0) "還剩 $remainingCount 塊" else "🎉 收工！",
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 15.sp,
                     color = FarmColors.InkBlack
                 )
             }
@@ -667,26 +764,25 @@ private fun DailyProgressSummaryCard(
                 trackColor = FarmColors.FieldGreenLight,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(10.dp)
+                    .height(8.dp)
                     .clip(RoundedCornerShape(6.dp))
             )
 
-            // 特大字並排顯示：已完成（分）｜ 未完成（分）
+            // 單行並排顯示：已完成（分）｜ 未完成（分），自動微縮不換行
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Surface(
                     color = FarmColors.FieldGreenLight,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
+                    SingleLineButtonText(
                         text = "✅ 已完成 ${String.format(Locale.TAIWAN, "%.1f", completedAreaFen)} 分",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
                         color = FarmColors.FieldGreenDark,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
                     )
                 }
                 Surface(
@@ -694,12 +790,11 @@ private fun DailyProgressSummaryCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(
+                    SingleLineButtonText(
                         text = "⏳ 未完成 ${String.format(Locale.TAIWAN, "%.1f", remainingAreaFen)} 分",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
                         color = Color(0xFF92400E),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp)
                     )
                 }
             }
@@ -758,7 +853,7 @@ private fun SingleFocusJobCard(
                     color = FarmColors.InkBlack
                 )
                 Text(
-                    text = "農友：${item.field.ownerName.ifBlank { "未填寫" }}  •  ${GeoUtils.formatAreaFenJia(item.field.areaFen)}",
+                    text = "農友：${item.field.ownerName.ifBlank { "未填寫" }}  •  ${GeoUtils.formatAreaFenOnly(item.field.areaFen)}",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = FarmColors.NeutralGray
@@ -805,24 +900,14 @@ private fun SingleFocusJobCard(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // 第二顆超大主動作按鈕：開始作業 ／ 完工打卡（按完工會先跳確認視窗）
-            if (item.task.status == TaskStatus.PENDING) {
-                FarmActionButton(
-                    text = "開始作業",
-                    icon = Icons.Default.PlayArrow,
-                    containerColor = FarmColors.WorkingBlue,
-                    onClick = onStartWork,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                FarmActionButton(
-                    text = "完工打卡（跳下一塊）",
-                    icon = Icons.Default.CheckCircle,
-                    containerColor = FarmColors.FieldGreenDark,
-                    onClick = onRequestComplete,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            // 第二顆超大主動作按鈕：直接顯示完工打卡（開始作業已改由到達農地 120 公尺內滿 3 分鐘自動切換）
+            FarmActionButton(
+                text = "完工打卡（跳下一塊）",
+                icon = Icons.Default.CheckCircle,
+                containerColor = FarmColors.FieldGreenDark,
+                onClick = onRequestComplete,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
         }
 
@@ -926,7 +1011,7 @@ private fun ScheduleTaskCard(
                             color = FarmColors.InkBlack
                         )
                         Text(
-                            text = "${item.field.ownerName.ifBlank { "未填農友" }}  •  ${GeoUtils.formatAreaFenJia(item.field.areaFen)}",
+                            text = "${item.field.ownerName.ifBlank { "未填農友" }}  •  ${GeoUtils.formatAreaFenOnly(item.field.areaFen)}",
                             fontSize = 18.sp,
                             color = FarmColors.NeutralGray,
                             fontWeight = FontWeight.Bold
@@ -1127,7 +1212,7 @@ private fun BatchAddScheduleDialog(
                                                 color = FarmColors.FieldGreenDark
                                             )
                                             Text(
-                                                text = "合計 ${GeoUtils.formatAreaFenJia(totalFen)}",
+                                                text = "合計 ${GeoUtils.formatAreaFenOnly(totalFen)}",
                                                 fontSize = 13.sp,
                                                 color = FarmColors.NeutralGray
                                             )
@@ -1173,7 +1258,7 @@ private fun BatchAddScheduleDialog(
                                     Column {
                                         Text(field.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                         Text(
-                                            text = GeoUtils.formatAreaFenJia(field.areaFen),
+                                            text = GeoUtils.formatAreaFenOnly(field.areaFen),
                                             fontSize = 13.sp,
                                             color = FarmColors.NeutralGray
                                         )

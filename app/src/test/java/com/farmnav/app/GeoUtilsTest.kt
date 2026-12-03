@@ -129,4 +129,72 @@ class GeoUtilsTest {
         val newArea = GeoUtils.calculatePolygonAreaFen(simplified)
         assertEquals(origArea, newArea, 0.25)
     }
+
+    @Test
+    fun `distanceToFieldMeters uses nearest of entry centroid and corners`() {
+        val field = FieldPlot(
+            id = "f1",
+            name = "測試大田",
+            ownerName = "阿明",
+            ownerPhone = "",
+            entryLat = 23.7980,
+            entryLng = 120.4620,
+            polygon = listOf(
+                LatLngPoint(23.7980, 120.4620),
+                LatLngPoint(23.7980, 120.4630),
+                LatLngPoint(23.7990, 120.4630),
+                LatLngPoint(23.7990, 120.4620)
+            )
+        )
+        // 在對角線遠端角點旁（離出入口超過 140m，但離該角點不到 15m）
+        val nearFarCorner = GeoUtils.distanceToFieldMeters(23.79905, 120.46305, field)
+        assertTrue("應以最近角點計距（<20m），實測=$nearFarCorner", nearFarCorner < 20.0)
+
+        // 離整塊田超過 200m
+        val farAway = GeoUtils.distanceToFieldMeters(23.8020, 120.4660, field)
+        assertTrue("遠離農地時距離應 > 200m，實測=$farAway", farAway > 200.0)
+    }
+
+    @Test
+    fun `optimizeShortestRoute eliminates east-west zig-zag and locks first field when requested`() {
+        fun makeItem(id: String, lat: Double, lng: Double, status: com.farmnav.app.data.model.TaskStatus = com.farmnav.app.data.model.TaskStatus.PENDING) =
+            ScheduleItemWithField(
+                task = ScheduleTask(
+                    id = "t_$id",
+                    fieldId = id,
+                    scheduledDate = "2026-12-03",
+                    cropSeason = "2026 二期稻",
+                    workType = WorkType.HARVEST,
+                    sortOrder = 0,
+                    status = status
+                ),
+                field = FieldPlot(
+                    id = id,
+                    name = id,
+                    ownerName = "地主_$id",
+                    ownerPhone = "",
+                    entryLat = lat,
+                    entryLng = lng
+                )
+            )
+
+        // 原本順序：東1 → 西1 → 東2 → 西2（來回東西折返跑）
+        val done = makeItem("done", 23.8100, 120.4600, com.farmnav.app.data.model.TaskStatus.COMPLETED)
+        val east1 = makeItem("east1", 23.8000, 120.4700)
+        val west1 = makeItem("west1", 23.8000, 120.4500)
+        val east2 = makeItem("east2", 23.8010, 120.4720)
+        val west2 = makeItem("west2", 23.8010, 120.4480)
+
+        val result = GeoUtils.optimizeShortestRoute(
+            items = listOf(done, east1, west1, east2, west2),
+            startFromFirstItem = true,
+            preferSameOwner = false
+        )
+
+        val ids = result.orderedItems.map { it.field.id }
+        assertEquals("done", ids[0]) // 已完工鎖定在最前
+        assertEquals("east1", ids[1]) // 固定從 #1 出發
+        assertEquals("east2", ids[2]) // 先順路做完東邊，不再折返
+        assertTrue("優化後總距離應明顯縮短：before=${result.beforeKm}, after=${result.afterKm}", result.afterKm < result.beforeKm * 0.7)
+    }
 }

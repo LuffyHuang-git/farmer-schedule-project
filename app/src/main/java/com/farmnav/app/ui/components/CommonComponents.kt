@@ -26,7 +26,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +38,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -54,6 +59,33 @@ fun isGoogleMapsApiKeyConfigured(): Boolean {
 }
 
 @Composable
+fun SingleLineButtonText(
+    text: String,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 16.sp,
+    minFontSize: TextUnit = 11.sp,
+    fontWeight: FontWeight = FontWeight.ExtraBold,
+    color: Color = Color.Unspecified
+) {
+    var currentSize by remember(text, fontSize) { mutableStateOf(fontSize) }
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        fontSize = currentSize,
+        fontWeight = fontWeight,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { result ->
+            if (result.didOverflowWidth && currentSize.value > minFontSize.value) {
+                currentSize = (currentSize.value - 1f).coerceAtLeast(minFontSize.value).sp
+            }
+        }
+    )
+}
+
+@Composable
 fun GroupBadge(group: TeamGroup, modifier: Modifier = Modifier) {
     val color = FarmColors.parseHexOrDefault(group.colorHex)
     Surface(
@@ -64,9 +96,12 @@ fun GroupBadge(group: TeamGroup, modifier: Modifier = Modifier) {
         Text(
             text = group.name,
             color = Color.White,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
@@ -87,9 +122,12 @@ fun TaskStatusBadge(status: TaskStatus, modifier: Modifier = Modifier) {
         Text(
             text = status.label,
             color = fg,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
@@ -109,9 +147,12 @@ fun PickupStatusBadge(status: PickupStatus, modifier: Modifier = Modifier) {
         Text(
             text = status.label,
             color = fg,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
@@ -132,15 +173,18 @@ fun VehicleRoleBadge(role: VehicleRole, modifier: Modifier = Modifier) {
         Text(
             text = role.label,
             color = fg,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
 
 /**
- * 50～60 歲以上長輩駕駛艙專用特大按鈕（最小高度 64dp、18sp 粗體字，戴手套也好按）。
+ * 單行防換行清晰主按鈕（最小高度 52dp、16sp 粗體，寬度不足時自動微縮字體不換行）。
  */
 @Composable
 fun FarmActionButton(
@@ -155,17 +199,17 @@ fun FarmActionButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minHeight = 64.dp),
-        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.defaultMinSize(minHeight = 52.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
         ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text = text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        SingleLineButtonText(text = text, fontSize = 16.sp)
     }
 }
 
@@ -180,15 +224,15 @@ fun FarmOutlinedActionButton(
 ) {
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 64.dp),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(2.dp, borderColor),
+        modifier = modifier.defaultMinSize(minHeight = 52.dp),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.8.dp, borderColor),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(text = text, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(6.dp))
+        SingleLineButtonText(text = text, fontSize = 16.sp)
     }
 }
 

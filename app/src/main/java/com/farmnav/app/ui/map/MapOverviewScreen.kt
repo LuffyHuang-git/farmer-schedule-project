@@ -3,8 +3,10 @@ package com.farmnav.app.ui.map
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -153,22 +155,23 @@ fun MapOverviewScreen(
                 ),
                 onMapClick = { selectedFieldId = null }
             ) {
-                // 1. 繪製每塊農地外框與出入口標記（採用所屬群組專屬顏色）
+                val density = LocalDensity.current.density
+
+                // 1. 繪製每塊農地外框與出入口標記（今日有排程的農地顯示「大字編號圓牌／完工 ✓」，未排程維持低調圖釘）
                 uiState.fields.forEach { field ->
                     val task = todayTaskByField[field.id]
                     if (onlyMyGroup && myGroupId != null && task != null && task.groupId != null && task.groupId != myGroupId) {
                         return@forEach
                     }
                     val group = task?.groupId?.let { groupMap[it] }
-                    val hasAlert = field.id in activePickupFieldIds
-                    val (stroke, fill, markerHue) = fieldVisualStyle(task, group, hasAlert)
+                    val (stroke, fill, markerHue) = fieldVisualStyle(task, group, false)
 
                     if (field.polygon.size >= 3) {
                         Polygon(
                             points = field.polygon.map { LatLng(it.lat, it.lng) },
                             fillColor = fill,
                             strokeColor = stroke,
-                            strokeWidth = if (hasAlert) 10f else 7f,
+                            strokeWidth = 7f,
                             clickable = true,
                             onClick = { selectedFieldId = field.id }
                         )
@@ -186,19 +189,48 @@ fun MapOverviewScreen(
                         append(field.name)
                     }
 
-                    Marker(
-                        state = MarkerState(position = LatLng(field.entryLat, field.entryLng)),
-                        title = markerTitle,
-                        snippet = "${field.ownerName} • ${GeoUtils.formatAreaFenJia(field.areaFen)}",
-                        icon = BitmapDescriptorFactory.defaultMarker(markerHue),
-                        onClick = {
-                            selectedFieldId = field.id
-                            false
+                    if (seqNum != null) {
+                        val isCompleted = task?.status == TaskStatus.COMPLETED
+                        val badgeColorInt = if (isCompleted) {
+                            android.graphics.Color.parseColor("#16A34A")
+                        } else {
+                            FarmColors.parseHexOrDefault(group?.colorHex, FarmColors.HarvestAmber).toArgb()
                         }
-                    )
+                        val seqIcon = remember(seqNum, isCompleted, badgeColorInt, density) {
+                            createSequenceMarkerBitmap(
+                                density = density,
+                                text = if (isCompleted) "✓" else seqNum.toString(),
+                                bgColor = badgeColorInt
+                            )
+                        }
+                        Marker(
+                            state = MarkerState(position = LatLng(field.entryLat, field.entryLng)),
+                            title = markerTitle,
+                            snippet = "${field.ownerName} • ${GeoUtils.formatAreaFenOnly(field.areaFen)}",
+                            icon = seqIcon,
+                            anchor = Offset(0.5f, 0.5f),
+                            zIndex = 1.5f,
+                            onClick = {
+                                selectedFieldId = field.id
+                                false
+                            }
+                        )
+                    } else {
+                        Marker(
+                            state = MarkerState(position = LatLng(field.entryLat, field.entryLng)),
+                            title = markerTitle,
+                            snippet = "${field.ownerName} • ${GeoUtils.formatAreaFenOnly(field.areaFen)}",
+                            icon = BitmapDescriptorFactory.defaultMarker(markerHue),
+                            alpha = 0.72f,
+                            onClick = {
+                                selectedFieldId = field.id
+                                false
+                            }
+                        )
+                    }
                 }
 
-                // 2. 繪製各組今日「預定排程路徑」Polyline（本組粗實線、他組虛線）
+                // 2. 繪製各組今日「預定排程路徑」Polyline ＋ 每段中點方向箭頭（➤）
                 groupedTodayRoutes.forEach { (groupKey, items) ->
                     if (items.size >= 2) {
                         val grp = groupMap[groupKey]
@@ -206,15 +238,38 @@ fun MapOverviewScreen(
                         val isMine = myGroupId != null && groupKey == myGroupId
                         Polyline(
                             points = items.map { LatLng(it.field.entryLat, it.field.entryLng) },
-                            color = if (isMine) lineColor else lineColor.copy(alpha = 0.72f),
-                            width = if (isMine) 14f else 9f,
+                            color = if (isMine) lineColor else lineColor.copy(alpha = 0.75f),
+                            width = if (isMine) 14f else 10f,
                             pattern = if (isMine) null else listOf(Dash(24f), Gap(16f))
                         )
+
+                        val arrowColorInt = lineColor.toArgb()
+                        val arrowIcon = remember(arrowColorInt, density) {
+                            createRouteArrowBitmap(density = density, fillColor = arrowColorInt)
+                        }
+                        for (i in 0 until items.lastIndex) {
+                            val a = items[i].field
+                            val b = items[i + 1].field
+                            val segMeters = GeoUtils.distanceKm(a.entryLat, a.entryLng, b.entryLat, b.entryLng) * 1000.0
+                            if (segMeters >= 15.0) {
+                                val midLat = (a.entryLat + b.entryLat) / 2.0
+                                val midLng = (a.entryLng + b.entryLng) / 2.0
+                                val bearing = computeBearingDegrees(a.entryLat, a.entryLng, b.entryLat, b.entryLng)
+                                Marker(
+                                    state = MarkerState(position = LatLng(midLat, midLng)),
+                                    icon = arrowIcon,
+                                    flat = true,
+                                    rotation = bearing,
+                                    anchor = Offset(0.5f, 0.5f),
+                                    zIndex = 1.2f,
+                                    onClick = { true }
+                                )
+                            }
+                        }
                     }
                 }
 
                 // 3. 僅繪製「已登入上線」、「有綁定車種」且「開啟定位共享」的團隊車輛（客製圓形高對比車種徽章＋車名標籤）
-                val density = LocalDensity.current.density
                 onlineVehicles.forEach { vehicle ->
                     val grp = vehicle.groupId?.let { groupMap[it] }
                     val vehicleIcon = remember(vehicle.role, vehicle.displayName, density) {
@@ -265,14 +320,17 @@ fun MapOverviewScreen(
                         containerColor = if (onlyMyGroup) FarmColors.FieldGreenDark else Color.White,
                         contentColor = if (onlyMyGroup) Color.White else FarmColors.InkBlack
                     ),
-                    border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark)
+                    border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Icon(Icons.Default.FilterAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.FilterAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (onlyMyGroup) "目前：只看本組" else "目前：看全部組別",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
@@ -696,4 +754,96 @@ private fun createVehicleMarkerBitmap(
     canvas.drawText(cleanLabel, cx, labelBaseline, labelPaint)
 
     return BitmapDescriptorFactory.fromBitmap(bitmap)
+}
+
+/**
+ * 繪製今日排程農地「大字編號圓牌（1、2、3…／完工 ✓）」，在衛星圖上一眼看清作業順序。
+ */
+private fun createSequenceMarkerBitmap(
+    density: Float,
+    text: String,
+    bgColor: Int
+): BitmapDescriptor {
+    val radius = 17f * density
+    val border = 3f * density
+    val shadowPad = 3f * density
+    val size = ((radius + border + shadowPad) * 2f).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = size / 2f
+    val cy = size / 2f
+
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(95, 0, 0, 0)
+    }
+    canvas.drawCircle(cx, cy + 1.5f * density, radius + border, shadowPaint)
+
+    val whiteRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+    canvas.drawCircle(cx, cy, radius + border, whiteRing)
+
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgColor }
+    canvas.drawCircle(cx, cy, radius, fillPaint)
+
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = (if (text.length >= 2) 15f else 18f) * density
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val fm = textPaint.fontMetrics
+    val baseline = cy - (fm.ascent + fm.descent) / 2f
+    canvas.drawText(text, cx, baseline, textPaint)
+
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
+}
+
+/**
+ * 繪製指向正北（0°）的路線方向箭頭，配合 Marker(flat=true, rotation=bearing) 標示行進方向。
+ */
+private fun createRouteArrowBitmap(
+    density: Float,
+    fillColor: Int
+): BitmapDescriptor {
+    val size = (26f * density).toInt().coerceAtLeast(1)
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = size / 2f
+    val cy = size / 2f
+    val halfW = 8.5f * density
+    val tipY = cy - 9.5f * density
+    val baseY = cy + 7.5f * density
+    val notchY = cy + 3.0f * density
+
+    val path = Path().apply {
+        moveTo(cx, tipY)
+        lineTo(cx + halfW, baseY)
+        lineTo(cx, notchY)
+        lineTo(cx - halfW, baseY)
+        close()
+    }
+
+    val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 3.5f * density
+        strokeJoin = Paint.Join.ROUND
+    }
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = fillColor
+        style = Paint.Style.FILL
+    }
+    canvas.drawPath(path, strokePaint)
+    canvas.drawPath(path, fillPaint)
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
+}
+
+private fun computeBearingDegrees(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Float {
+    val phi1 = Math.toRadians(lat1)
+    val phi2 = Math.toRadians(lat2)
+    val dLambda = Math.toRadians(lng2 - lng1)
+    val y = kotlin.math.sin(dLambda) * kotlin.math.cos(phi2)
+    val x = kotlin.math.cos(phi1) * kotlin.math.sin(phi2) -
+        kotlin.math.sin(phi1) * kotlin.math.cos(phi2) * kotlin.math.cos(dLambda)
+    val deg = Math.toDegrees(kotlin.math.atan2(y, x))
+    return ((deg + 360.0) % 360.0).toFloat()
 }

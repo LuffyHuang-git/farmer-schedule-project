@@ -80,6 +80,11 @@ function formatArea(fen) {
     : `${fen.toFixed(1)} 分（${jia.toFixed(2)} 甲）`;
 }
 
+function formatAreaFenOnly(fen) {
+  if (!fen || fen <= 0) return '未填面積';
+  return `${Number(fen).toFixed(1)} 分`;
+}
+
 function distanceKm(lat1, lng1, lat2, lng2) {
   const dLat = (lat2 - lat1) * Math.PI / 180;
   const dLng = (lng2 - lng1) * Math.PI / 180;
@@ -315,7 +320,7 @@ function setMapMode(mode) {
     banner.className = 'map-mode-banner';
     banner.innerHTML = isMaintainer()
       ? '目前模式：<strong>維護者總覽</strong>（點選任一農地即可編輯，編輯時可直接拖動橘色角點微調外框）'
-      : '目前模式：<strong>現場執行檢視（唯讀）</strong>（點選農地查看資訊、導航與呼叫載穀）';
+      : '目前模式：<strong>現場執行檢視（唯讀）</strong>（點選農地查看資訊與導航）';
   }
 }
 
@@ -545,64 +550,9 @@ window.openGroupEditor = function (groupId) {
 
 function renderPickupBanners() {
   const container = document.getElementById('pickupBannerContainer');
-  const myGroupId = state.currentUser?.groupId || null;
-  const maintainer = isMaintainer();
-  // 一般使用者嚴格隔離：只顯示「自己同組」的載穀呼叫，絕不被他組干擾
-  const active = state.pickups.filter((p) => {
-    if (p.status === 'DONE') return false;
-    if (!maintainer && myGroupId && p.groupId && p.groupId !== myGroupId) return false;
-    return true;
-  });
-
-  if (active.length === 0) {
-    container.classList.add('hidden');
-    container.innerHTML = '';
-    return;
-  }
-
-  const fieldMap = Object.fromEntries(state.fields.map((f) => [f.id, f]));
-  container.classList.remove('hidden');
-  container.innerHTML = active
-    .map((req) => {
-      const f = fieldMap[req.fieldId];
-      const grp = getGroupById(req.groupId);
-      const fieldName = f ? f.name : '未知農地';
-      const isWaiting = req.status === 'WAITING';
-      const isAlmost = req.urgency === 'ALMOST_FULL';
-      const gmapsUrl = f
-        ? `https://www.google.com/maps/dir/?api=1&destination=${f.entryLat},${f.entryLng}`
-        : '#';
-      const cls = !isWaiting ? 'en-route' : (isAlmost ? 'almost-full' : '');
-      const titlePrefix = !isWaiting
-        ? '🚛 載穀車前往中'
-        : (isAlmost ? '🟡 快滿了（請準備）' : '🔴 滿了！馬上來接穀');
-      return `
-        <div class="pickup-banner-item ${cls}">
-          <div>
-            <strong>${grp ? `[${escapeHtml(grp.name)}] ` : ''}${titlePrefix}：${escapeHtml(fieldName)}</strong>
-            <span style="margin-left:10px; font-size:13px;">
-              呼叫：${escapeHtml(req.requesterVehicleName)}
-              ${req.carrierVehicleName ? ` | 接單：${escapeHtml(req.carrierVehicleName)}` : ''}
-              ${req.note ? ` | 備註：${escapeHtml(req.note)}` : ''}
-            </span>
-          </div>
-          <div class="item-actions">
-            ${
-              isWaiting
-                ? `<button class="btn btn-sm btn-outline" onclick="handleAcceptPickup('${req.id}')">🚛 我出發接穀</button>`
-                : ''
-            }
-            ${
-              f
-                ? `<a class="btn btn-sm btn-outline" href="${gmapsUrl}" target="_blank" style="text-decoration:none;">🧭 Google 地圖</a>`
-                : ''
-            }
-            <button class="btn btn-sm btn-primary" onclick="handleCompletePickup('${req.id}')">✓ 已載畢</button>
-          </div>
-        </div>
-      `;
-    })
-    .join('');
+  if (!container) return;
+  container.classList.add('hidden');
+  container.innerHTML = '';
 }
 
 function renderSingleFieldCardHtml(f, maintainer) {
@@ -630,7 +580,6 @@ function renderSingleFieldCardHtml(f, maintainer) {
             : `<button class="btn btn-sm btn-outline" onclick="openReadOnlyField('${f.id}', true)">👁 詳情</button>`
         }
         <a class="btn btn-sm btn-outline" href="${gmapsUrl}" target="_blank" style="text-decoration:none;">🧭 Google 導航</a>
-        <button class="btn btn-sm btn-danger" onclick="handleQuickPickup('${f.id}', null)">🚛 呼叫載穀</button>
       </div>
     </div>
   `;
@@ -701,7 +650,7 @@ function renderFieldList() {
     return;
   }
 
-  // 依地主主檔摺疊分類（也包含尚無農地的已建立地主，方便直接點「＋ 新增他的田」）
+  // 依地主主檔摺疊分類（也包含尚無農地的已建立地主，方便直接點「＋ 新增田地」）
   const buckets = [];
   const fieldsByOwnerId = new Map();
   const uncategorizedFields = [];
@@ -765,7 +714,7 @@ function renderFieldList() {
             <div class="item-actions" onclick="event.stopPropagation()">
               ${
                 maintainer && b.ownerId
-                  ? `<button class="btn btn-sm btn-primary" onclick="openNewFieldForLandowner('${b.ownerId}')">＋ 新增他的田</button>
+                  ? `<button class="btn btn-sm btn-primary" onclick="openNewFieldForLandowner('${b.ownerId}')">＋ 新增田地</button>
                      <button class="btn btn-sm btn-outline" onclick="openLandownerEditor('${b.ownerId}')">✏️ 改地主資料</button>`
                   : ''
               }
@@ -781,7 +730,7 @@ function renderFieldList() {
               ? `<div class="owner-group-children">
                   ${
                     b.fields.length === 0
-                      ? '<div class="item-meta">這位地主尚未記錄農地，請點「＋ 新增他的田」。</div>'
+                      ? '<div class="item-meta">這位地主尚未記錄農地，請點「＋ 新增田地」。</div>'
                       : b.fields.map((f) => renderSingleFieldCardHtml(f, maintainer)).join('')
                   }
                 </div>`
@@ -819,7 +768,10 @@ function renderScheduleList() {
   }
 
   if (state.workTypeFilter !== 'ALL') {
-    dayTasks = dayTasks.filter((t) => t.workType === state.workTypeFilter);
+    dayTasks = dayTasks.filter((t) => {
+      if (state.workTypeFilter === 'SOWING') return t.workType === 'SOWING' || t.workType === 'TILLING';
+      return t.workType === 'HARVEST' || t.workType === 'OTHER';
+    });
   }
 
   const el = document.getElementById('scheduleList');
@@ -828,7 +780,7 @@ function renderScheduleList() {
     return;
   }
 
-  const workLabel = { HARVEST: '割稻', TILLING: '耕田／打田', OTHER: '其他農務' };
+  const workLabel = { SOWING: '播種', TILLING: '播種', HARVEST: '割稻', OTHER: '割稻' };
   const statusMap = {
     PENDING: { label: '待作業', cls: 'badge-amber' },
     IN_PROGRESS: { label: '作業中', cls: 'badge-blue' },
@@ -841,14 +793,13 @@ function renderScheduleList() {
       if (!f) return '';
       const st = statusMap[t.status] || statusMap.PENDING;
       const grp = getGroupById(t.groupId);
-      const pickup = activePickupByField[f.id];
       const distText = selfVeh
         ? `${distanceKm(selfVeh.lat, selfVeh.lng, f.entryLat, f.entryLng).toFixed(2)} km`
         : '--';
       const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${f.entryLat},${f.entryLng}`;
 
       return `
-        <div class="item-card ${pickup ? 'alert-card' : ''}" onclick="focusFieldOnMap('${f.id}')">
+        <div class="item-card" onclick="focusFieldOnMap('${f.id}')">
           <div class="item-header">
             <span class="item-title">
               ${grp ? `<span class="badge" style="background:${escapeHtml(grp.colorHex)}; color:#fff; margin-right:6px;">${escapeHtml(grp.name)}</span>` : ''}
@@ -857,35 +808,21 @@ function renderScheduleList() {
             <span class="badge ${st.cls}">${st.label}</span>
           </div>
           <div class="item-meta">
-            ${workLabel[t.workType] || t.workType} • ${escapeHtml(t.cropSeason || '')} • ${formatArea(f.areaFen)} • 距 ${distText}
+            ${workLabel[t.workType] || t.workType} • ${escapeHtml(t.cropSeason || '')} • ${formatAreaFenOnly(f.areaFen)} • 距 ${distText}
           </div>
           ${t.assignedVehicleName ? `<div class="item-meta">執行人員／車輛：${escapeHtml(t.assignedVehicleName)}</div>` : ''}
-          ${pickup ? `<div class="note-box">${pickup.urgency === 'ALMOST_FULL' ? '🟡 快滿了（預告中）' : '🔴 滿了！呼叫載穀中'}（${escapeHtml(pickup.requesterVehicleName)}）</div>` : ''}
           <div class="item-actions" onclick="event.stopPropagation()">
             ${
               maintainer
                 ? `<button class="btn btn-sm btn-outline" ${idx === 0 ? 'disabled' : ''} onclick="handleMoveTask(${idx}, ${idx - 1})">↑</button>
-                   <button class="btn btn-sm btn-outline" ${idx === dayTasks.length - 1 ? 'disabled' : ''} onclick="handleMoveTask(${idx}, ${idx + 1})">↓</button>`
-                : ''
-            }
-            ${
-              t.status === 'PENDING'
-                ? `<button class="btn btn-sm btn-secondary" onclick="handleTaskStatus('${t.id}', 'IN_PROGRESS')">▶ 開始作業</button>`
-                : t.status === 'IN_PROGRESS'
-                  ? `<button class="btn btn-sm btn-primary" onclick="handleTaskStatus('${t.id}', 'COMPLETED')">✓ 完工</button>`
-                  : `<button class="btn btn-sm btn-outline" onclick="handleTaskStatus('${t.id}', 'PENDING')">↺ 復原</button>`
-            }
-            ${
-              t.workType === 'HARVEST' && t.status !== 'COMPLETED' && !pickup
-                ? `<button class="btn btn-sm btn-warning" onclick="handleQuickPickup('${f.id}', '${t.id}', 'ALMOST_FULL')">🟡 快滿了</button>
-                   <button class="btn btn-sm btn-danger" onclick="handleQuickPickup('${f.id}', '${t.id}', 'FULL')">🔴 滿了來接</button>`
-                : ''
-            }
-            <a class="btn btn-sm btn-outline" href="${gmapsUrl}" target="_blank" style="text-decoration:none;">🧭 導航</a>
-            ${
-              maintainer
-                ? `<button class="btn btn-sm btn-danger-outline" onclick="handleDeleteTask('${t.id}')">刪</button>`
-                : ''
+                   <button class="btn btn-sm btn-outline" ${idx === dayTasks.length - 1 ? 'disabled' : ''} onclick="handleMoveTask(${idx}, ${idx + 1})">↓</button>
+                   <button class="btn btn-sm btn-danger-outline" onclick="handleDeleteTask('${t.id}')">刪</button>`
+                : `${
+                    t.status !== 'COMPLETED'
+                      ? `<button class="btn btn-sm btn-primary" onclick="handleTaskStatus('${t.id}', 'COMPLETED')">✓ 完工</button>`
+                      : `<button class="btn btn-sm btn-outline" onclick="handleTaskStatus('${t.id}', 'PENDING')">↺ 復原</button>`
+                  }
+                  <a class="btn btn-sm btn-outline" href="${gmapsUrl}" target="_blank" style="text-decoration:none;">🧭 導航</a>`
             }
           </div>
         </div>
@@ -898,9 +835,9 @@ function renderUserList() {
   const el = document.getElementById('userList');
   if (!el || !isMaintainer()) return;
   const vRoleLabel = {
-    NONE: '無（不綁農機）',
+    NONE: '管理者',
+    TRACTOR: '播稻機',
     HARVESTER: '割稻機',
-    TRACTOR: '耕耘機',
     GRAIN_TRUCK: '載稻車'
   };
   el.innerHTML = state.users
@@ -928,7 +865,7 @@ function renderUserList() {
 }
 
 function renderTeamAndPickups() {
-  const roleLabel = { HARVESTER: '割稻機', TRACTOR: '耕耘機', GRAIN_TRUCK: '載稻車' };
+  const roleLabel = { NONE: '管理者', TRACTOR: '播稻機', HARVESTER: '割稻機', GRAIN_TRUCK: '載稻車' };
   const roleBadge = { HARVESTER: 'badge-amber', TRACTOR: 'badge-green', GRAIN_TRUCK: 'badge-blue' };
   const maintainer = isMaintainer();
 
@@ -961,6 +898,7 @@ function renderTeamAndPickups() {
   const statusCls = { WAITING: 'badge-red', EN_ROUTE: 'badge-amber', DONE: 'badge-green' };
 
   const pEl = document.getElementById('pickupHistoryList');
+  if (!pEl) return;
   if (state.pickups.length === 0) {
     pEl.innerHTML = '<div class="item-card"><div class="item-meta">尚無載穀呼叫紀錄。</div></div>';
   } else {
@@ -1072,41 +1010,77 @@ function renderMapEntities() {
       const f = fieldMap[t.fieldId];
       if (!f) return;
       latlngs.push([f.entryLat, f.entryLng]);
+      const isDone = t.status === 'COMPLETED';
+      const badgeBg = isDone ? '#16A34A' : routeColor;
+      const badgeText = isDone ? '✓' : String(idx + 1);
       const seqIcon = L.divIcon({
         className: '',
-        html: `<div class="route-seq-badge" style="width:24px;height:24px;background:${routeColor};">${idx + 1}</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 26]
+        html: `<div style="width:32px;height:32px;border-radius:50%;background:${badgeBg};color:#fff;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;">${badgeText}</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
       });
-      L.marker([f.entryLat, f.entryLng], { icon: seqIcon, interactive: false }).addTo(routeLayerGroup);
+      L.marker([f.entryLat, f.entryLng], { icon: seqIcon, interactive: false, zIndexOffset: 300 }).addTo(routeLayerGroup);
     });
 
     if (latlngs.length >= 2) {
       L.polyline(latlngs, {
         color: routeColor,
         weight: isMine ? 5 : 3.5,
-        opacity: isMine ? 0.95 : 0.65,
+        opacity: isMine ? 0.95 : 0.72,
         dashArray: isMine ? null : '8 8'
       })
         .bindTooltip(`${grp ? grp.name : '未分組'} 今日預定路線（共 ${latlngs.length} 塊田）`)
         .addTo(routeLayerGroup);
+
+      // 每段連線中點加上方向箭頭（➤）清楚呈現先後順序
+      for (let i = 0; i < latlngs.length - 1; i++) {
+        const [lat1, lng1] = latlngs[i];
+        const [lat2, lng2] = latlngs[i + 1];
+        if (distanceKm(lat1, lng1, lat2, lng2) * 1000 < 15) continue;
+        const p1 = (lat1 * Math.PI) / 180;
+        const p2 = (lat2 * Math.PI) / 180;
+        const dL = ((lng2 - lng1) * Math.PI) / 180;
+        const y = Math.sin(dL) * Math.cos(p2);
+        const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dL);
+        const bearing = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+        const arrowIcon = L.divIcon({
+          className: '',
+          html: `<div style="width:24px;height:24px;display:flex;align-items:center;justify-content:center;transform:rotate(${bearing.toFixed(1)}deg);">
+                   <svg width="22" height="22" viewBox="0 0 24 24">
+                     <path d="M12 2 L21 20 L12 15.5 L3 20 Z" fill="${routeColor}" stroke="#FFFFFF" stroke-width="2.5" stroke-linejoin="round"/>
+                   </svg>
+                 </div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+        L.marker([(lat1 + lat2) / 2, (lng1 + lng2) / 2], { icon: arrowIcon, interactive: false, zIndexOffset: 250 }).addTo(routeLayerGroup);
+      }
     }
   });
 
-  // 僅顯示「已登入上線」、「有綁定車種」且「開啟定位共享」的團隊車輛（加上群組色邊框）
+  // 僅顯示「已登入上線」、「有綁定車種」且「開啟定位共享」的團隊車輛（與 Android 同步高對比圓形車種徽章＋車名標籤）
+  const vehicleVisual = {
+    HARVESTER: { bg: '#EA580C', emoji: '🌾' },
+    TRACTOR: { bg: '#15803D', emoji: '🚜' },
+    GRAIN_TRUCK: { bg: '#0284C7', emoji: '🚛' }
+  };
   state.vehicles
     .filter((v) => v.isOnline && v.isSharingLocation && v.role !== 'NONE')
     .filter((v) => !state.onlyMyGroupOnMap || !myGroupId || v.groupId === myGroupId)
     .forEach((v) => {
       const grp = getGroupById(v.groupId);
-      const badgeStyle = grp ? `background:${escapeHtml(grp.colorHex)};` : '';
+      const vis = vehicleVisual[v.role] || { bg: '#64748B', emoji: '🚗' };
+      const labelText = `${grp ? `[${escapeHtml(grp.name)}] ` : ''}${escapeHtml(v.displayName)}`;
       const icon = L.divIcon({
         className: '',
-        html: `<div class="vehicle-marker-badge ${v.role}" style="${badgeStyle}">🚜 ${grp ? `[${escapeHtml(grp.name)}] ` : ''}${escapeHtml(v.displayName)}</div>`,
-        iconSize: [145, 28],
-        iconAnchor: [72, 14]
+        html: `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:auto;">
+                 <div style="width:40px;height:40px;border-radius:50%;background:${vis.bg};border:3px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:20px;">${vis.emoji}</div>
+                 <div style="background:rgba(17,24,39,.92);color:#fff;border:1.5px solid #fff;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);">${labelText}</div>
+               </div>`,
+        iconSize: [120, 68],
+        iconAnchor: [60, 22]
       });
-      L.marker([v.lat, v.lng], { icon }).addTo(vehicleLayerGroup);
+      L.marker([v.lat, v.lng], { icon, zIndexOffset: 500 }).addTo(vehicleLayerGroup);
     });
 }
 
@@ -1127,7 +1101,7 @@ window.openReadOnlyField = function (fieldId, panToField = false) {
   document.getElementById('roFieldTitle').textContent = `農地資訊（唯讀）：${f.name}`;
   const gmapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${f.entryLat},${f.entryLng}`;
   const history = state.tasks.filter((t) => t.fieldId === f.id);
-  const workLabel = { HARVEST: '割稻', TILLING: '耕田', OTHER: '其他' };
+  const workLabel = { SOWING: '播種', TILLING: '播種', HARVEST: '割稻', OTHER: '割稻' };
 
   document.getElementById('roFieldBody').innerHTML = `
     <div><strong>農友／地主：</strong>${escapeHtml(f.ownerName || '未填')}</div>
@@ -1138,7 +1112,6 @@ window.openReadOnlyField = function (fieldId, panToField = false) {
     ${renderPhotoGalleryHtml(f.photoUris || [], false)}
     <div class="item-actions">
       <a class="btn btn-sm btn-primary" href="${gmapsUrl}" target="_blank" style="text-decoration:none;">🧭 Google Maps 導航</a>
-      <button class="btn btn-sm btn-danger" onclick="handleQuickPickup('${f.id}', null)">🚛 呼叫載穀</button>
     </div>
     <div class="history-section">
       <h4>📜 歷史作業紀錄</h4>
@@ -1302,7 +1275,7 @@ window.openFieldEditor = function (fieldId, panToField = false, presetLandownerI
 
     const history = state.tasks.filter((t) => t.fieldId === f.id);
     histSection.classList.remove('hidden');
-    const workLabel = { HARVEST: '割稻', TILLING: '耕田', OTHER: '其他' };
+    const workLabel = { SOWING: '播種', TILLING: '播種', HARVEST: '割稻', OTHER: '割稻' };
     document.getElementById('fieldHistoryList').innerHTML =
       history.length === 0
         ? '<div class="item-meta">尚無歷史作業紀錄</div>'
@@ -1787,23 +1760,104 @@ function bindEvents() {
     renderMapEntities();
   });
   document.getElementById('btnSortDistance').addEventListener('click', async () => {
-    const selfVeh = state.vehicles.find((v) => v.isLocalSelf) || state.vehicles[0];
-    if (!selfVeh) return;
     const fieldMap = Object.fromEntries(state.fields.map((f) => [f.id, f]));
-    const dayTasks = state.tasks
+    let dayTasks = state.tasks
       .filter((t) => t.scheduledDate === state.selectedDate)
-      .sort((a, b) => {
-        const fa = fieldMap[a.fieldId];
-        const fb = fieldMap[b.fieldId];
-        const da = fa ? distanceKm(selfVeh.lat, selfVeh.lng, fa.entryLat, fa.entryLng) : 9999;
-        const db = fb ? distanceKm(selfVeh.lat, selfVeh.lng, fb.entryLat, fb.entryLng) : 9999;
-        return da - db;
-      });
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    if (dayTasks.length <= 1) {
+      showToast('排程至少需要 2 塊農地才能規劃最短路線');
+      return;
+    }
+
+    const completed = dayTasks.filter((t) => t.status === 'COMPLETED');
+    const remaining = dayTasks.filter((t) => t.status !== 'COMPLETED');
+    if (remaining.length <= 1) {
+      showToast('未完工農地不足 2 塊，無需重排');
+      return;
+    }
+
+    const isSameOwner = (a, b) => {
+      if (!a || !b) return false;
+      if (a.landownerId && a.landownerId === b.landownerId) return true;
+      const na = (a.ownerName || '').trim().toLowerCase();
+      const nb = (b.ownerName || '').trim().toLowerCase();
+      return na !== '' && na === nb;
+    };
+    const realDist = (ta, tb) => {
+      const fa = fieldMap[ta.fieldId];
+      const fb = fieldMap[tb.fieldId];
+      if (!fa || !fb) return 9999;
+      return distanceKm(fa.entryLat, fa.entryLng, fb.entryLat, fb.entryLng);
+    };
+    const effCost = (ta, tb) => {
+      const d = realDist(ta, tb);
+      return isSameOwner(fieldMap[ta.fieldId], fieldMap[tb.fieldId]) ? Math.max(0, d - 0.15) : d;
+    };
+    const totalReal = (seq) => {
+      let s = 0;
+      for (let i = 0; i < seq.length - 1; i++) s += realDist(seq[i], seq[i + 1]);
+      return s;
+    };
+    const totalEff = (seq) => {
+      let s = 0;
+      for (let i = 0; i < seq.length - 1; i++) s += effCost(seq[i], seq[i + 1]);
+      return s;
+    };
+
+    const beforeKm = totalReal(remaining);
+    // 1. 固定首站 #1，連鎖找最近點（Nearest Neighbor）
+    const unvisited = [...remaining];
+    const path = [unvisited.shift()];
+    while (unvisited.length > 0) {
+      const cur = path[path.length - 1];
+      let bestIdx = 0;
+      let bestC = Infinity;
+      for (let i = 0; i < unvisited.length; i++) {
+        const c = effCost(cur, unvisited[i]);
+        if (c < bestC) {
+          bestC = c;
+          bestIdx = i;
+        }
+      }
+      path.push(unvisited.splice(bestIdx, 1)[0]);
+    }
+    // 2. 2-opt 消除折返交叉（固定 path[0] 首站不動）
+    let improved = true;
+    let guard = 0;
+    while (improved && guard < 100) {
+      improved = false;
+      guard++;
+      let bestC = totalEff(path);
+      for (let i = 1; i < path.length - 1; i++) {
+        for (let k = i + 1; k < path.length; k++) {
+          const cand = [
+            ...path.slice(0, i),
+            ...path.slice(i, k + 1).reverse(),
+            ...path.slice(k + 1)
+          ];
+          const c = totalEff(cand);
+          if (c + 1e-6 < bestC) {
+            path.splice(0, path.length, ...cand);
+            bestC = c;
+            improved = true;
+          }
+        }
+      }
+    }
+
+    const afterKm = totalReal(path);
+    const orderedIds = [...completed, ...path].map((t) => t.id);
     await api('/api/tasks/order', {
       method: 'PUT',
-      body: JSON.stringify({ orderedTaskIds: dayTasks.map((t) => t.id) })
+      body: JSON.stringify({ orderedTaskIds: orderedIds })
     });
-    showToast('已依車輛目前位置由近到遠排序！');
+    const saved = beforeKm - afterKm;
+    if (saved >= 0.05) {
+      showToast(`已排好最短路線！總移動距離由 ${beforeKm.toFixed(1)} 公里縮短為 ${afterKm.toFixed(1)} 公里`);
+    } else {
+      showToast(`已是最佳最短路線！（預估總移動 ${afterKm.toFixed(1)} 公里）`);
+    }
     await refreshSnapshot();
   });
 

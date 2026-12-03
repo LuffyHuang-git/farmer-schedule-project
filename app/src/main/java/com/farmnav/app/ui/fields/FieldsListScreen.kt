@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.farmnav.app.data.model.FieldPlot
@@ -65,6 +66,7 @@ import com.farmnav.app.domain.GeoUtils
 import com.farmnav.app.location.ExternalIntents
 import com.farmnav.app.ui.components.FarmActionButton
 import com.farmnav.app.ui.components.FarmOutlinedActionButton
+import com.farmnav.app.ui.components.SingleLineButtonText
 import com.farmnav.app.ui.theme.FarmColors
 
 private data class OwnerBucket(
@@ -114,7 +116,7 @@ fun FieldsListScreen(
         val bucketMap = linkedMapOf<String, MutableList<FieldPlot>>()
         val bucketMeta = linkedMapOf<String, Pair<Landowner?, Pair<String, String>>>()
 
-        // 先放入全部已建檔地主（就算名下暫時 0 塊田也看得到，方便點「新增他的田」）
+        // 先放入全部已建檔地主（就算名下暫時 0 塊田也看得到，方便點「新增田地」）
         landowners.forEach { owner ->
             val key = "id:${owner.id}"
             bucketMap[key] = mutableListOf()
@@ -385,7 +387,7 @@ private fun EmptyFieldsHintCard(query: String) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "建議先點「新增地主」建立農友，再點地主卡片上的「新增他的田」一次連續記下多塊土地。",
+                text = "建議先點「新增地主」建立農友，再點地主卡片上的「新增田地」一次連續記下多塊土地。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = FarmColors.NeutralGray
             )
@@ -470,8 +472,11 @@ private fun LandownerGroupCard(
                             text = "${bucket.fields.size} 塊 • ${GeoUtils.formatAreaFenJia(bucket.totalFen)}",
                             color = FarmColors.FieldGreenDark,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                         )
                     }
                     Spacer(Modifier.width(4.dp))
@@ -483,7 +488,7 @@ private fun LandownerGroupCard(
                     )
                 }
 
-                // 地主快捷操作列（新增他的田 / 撥號 / 編輯地主）
+                // 地主快捷操作列（新增田地 / 撥號 / 編輯地主）
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -496,11 +501,12 @@ private fun LandownerGroupCard(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1.3f)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1.25f)
                         ) {
                             Icon(Icons.Default.AddLocationAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("新增他的田", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            SingleLineButtonText("新增田地", fontSize = 15.sp)
                         }
                     }
                     if (bucket.phone.isNotBlank()) {
@@ -508,18 +514,20 @@ private fun LandownerGroupCard(
                             onClick = onDialOwner,
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier.weight(0.9f)
                         ) {
                             Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("撥號", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                            SingleLineButtonText("撥號", fontSize = 15.sp)
                         }
                     }
                     if (isMaintainer && bucket.landowner != null) {
                         OutlinedButton(
                             onClick = onEditOwner,
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.5.dp, Color(0xFF94A3B8))
+                            border = BorderStroke(1.5.dp, Color(0xFF94A3B8)),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Icon(Icons.Default.Edit, contentDescription = "編輯地主", modifier = Modifier.size(18.dp))
                         }
@@ -564,7 +572,7 @@ private fun LandownerGroupCard(
                         ) {
                             if (bucket.fields.isEmpty()) {
                                 Text(
-                                    text = "這位地主目前還沒有農地，點上方「新增他的田」即可直接建立並自動帶入資料。",
+                                    text = "這位地主目前還沒有農地，點上方「新增田地」即可直接建立並自動帶入資料。",
                                     fontSize = 15.sp,
                                     color = FarmColors.NeutralGray
                                 )
