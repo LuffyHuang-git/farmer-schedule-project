@@ -1,5 +1,9 @@
 package com.farmnav.app.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,12 +24,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -34,8 +42,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.farmnav.app.data.model.VehicleRole
+import com.farmnav.app.location.LocationSharingService
 import com.farmnav.app.ui.auth.LoginScreen
-import com.farmnav.app.ui.components.PickupAlertBannerStack
 import com.farmnav.app.ui.fields.FieldDetailScreen
 import com.farmnav.app.ui.fields.FieldEditorScreen
 import com.farmnav.app.ui.fields.FieldsListScreen
@@ -59,11 +68,59 @@ private enum class MainTab(
 
 @Composable
 fun FarmNavApp(viewModel: FarmNavViewModel) {
+    val context = LocalContext.current
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var promptedLocationForUid by remember { mutableStateOf<String?>(null) }
 
-    if (uiState.authSession == null) {
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            LocationSharingService.start(context)
+        }
+    }
+
+    // 登入或重開 App 時，只要車輛設定為開啟位置共享，即自動啟動定位共享服務（不需進設定關再開）
+    val currentSession = uiState.authSession
+    val selfSharing = uiState.selfVehicle?.isSharingLocation
+    LaunchedEffect(currentSession?.userId, currentSession?.vehicleRole, selfSharing) {
+        if (currentSession == null) {
+            LocationSharingService.stop(context)
+            promptedLocationForUid = null
+            return@LaunchedEffect
+        }
+        val shouldShare = currentSession.vehicleRole != VehicleRole.NONE && (selfSharing ?: true)
+        if (!shouldShare) {
+            LocationSharingService.stop(context)
+            return@LaunchedEffect
+        }
+        val hasPerm = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasPerm) {
+            LocationSharingService.start(context)
+        } else if (promptedLocationForUid != currentSession.userId) {
+            promptedLocationForUid = currentSession.userId
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    if (currentSession == null) {
         LoginScreen(
             initialServerUrl = uiState.syncStatus.serverUrl,
             initialSyncEnabled = uiState.syncStatus.enabled,
@@ -142,21 +199,6 @@ fun FarmNavApp(viewModel: FarmNavViewModel) {
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 全域常駐「同組呼叫載穀」兩段式超大警示橫幅＋語音靜音切換
-            if (showBottomBar) {
-                PickupAlertBannerStack(
-                    activePickups = uiState.activePickups,
-                    voiceEnabled = uiState.voiceAlertEnabled,
-                    onToggleVoice = { viewModel.setVoiceAlertEnabled(it) },
-                    onAcceptAndNavigate = { banner ->
-                        viewModel.acceptGrainPickup(banner.request.id)
-                    },
-                    onCompletePickup = { reqId ->
-                        viewModel.completeGrainPickup(reqId)
-                    }
-                )
-            }
-
             NavHost(
                 navController = navController,
                 startDestination = MainTab.MAP.route,

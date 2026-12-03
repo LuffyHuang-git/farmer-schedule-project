@@ -1,5 +1,10 @@
 package com.farmnav.app.ui.map
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,9 +29,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Navigation
-import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -46,8 +49,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +74,7 @@ import com.farmnav.app.ui.components.GroupBadge
 import com.farmnav.app.ui.components.TaskStatusBadge
 import com.farmnav.app.ui.components.isGoogleMapsApiKeyConfigured
 import com.farmnav.app.ui.theme.FarmColors
+import com.google.android.gms.maps.model.BitmapDescriptor
 import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.Dash
@@ -207,20 +213,24 @@ fun MapOverviewScreen(
                     }
                 }
 
-                // 3. 僅繪製「已登入上線」、「有綁定車種」且「開啟定位共享」的團隊車輛
+                // 3. 僅繪製「已登入上線」、「有綁定車種」且「開啟定位共享」的團隊車輛（客製圓形高對比車種徽章＋車名標籤）
+                val density = LocalDensity.current.density
                 onlineVehicles.forEach { vehicle ->
                     val grp = vehicle.groupId?.let { groupMap[it] }
-                    val hue = when (vehicle.role) {
-                        VehicleRole.NONE -> BitmapDescriptorFactory.HUE_VIOLET
-                        VehicleRole.HARVESTER -> BitmapDescriptorFactory.HUE_ORANGE
-                        VehicleRole.TRACTOR -> BitmapDescriptorFactory.HUE_GREEN
-                        VehicleRole.GRAIN_TRUCK -> BitmapDescriptorFactory.HUE_AZURE
+                    val vehicleIcon = remember(vehicle.role, vehicle.displayName, density) {
+                        createVehicleMarkerBitmap(
+                            density = density,
+                            role = vehicle.role,
+                            label = vehicle.displayName
+                        )
                     }
                     Marker(
                         state = MarkerState(position = LatLng(vehicle.lat, vehicle.lng)),
                         title = "${grp?.let { "[${it.name}] " } ?: ""}${vehicle.displayName}",
                         snippet = "${vehicle.role.label} • 即時定位中",
-                        icon = BitmapDescriptorFactory.defaultMarker(hue)
+                        icon = vehicleIcon,
+                        anchor = Offset(0.5f, 0.42f),
+                        zIndex = 2f
                     )
                 }
             }
@@ -495,29 +505,6 @@ private fun SelectedFieldBottomCard(
                     )
                 }
             }
-
-            // 第二排超大兩段式呼叫運穀車按鈕：🟡 快滿了 / 🔴 滿了！馬上來
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                FarmActionButton(
-                    text = "快滿了",
-                    icon = Icons.Default.LocalShipping,
-                    containerColor = FarmColors.HarvestAmber,
-                    enabled = !hasActivePickup,
-                    onClick = { onRequestPickup(PickupUrgency.ALMOST_FULL) },
-                    modifier = Modifier.weight(1f)
-                )
-                FarmActionButton(
-                    text = if (hasActivePickup) "呼叫中" else "滿了快來",
-                    icon = Icons.Default.NotificationsActive,
-                    containerColor = FarmColors.AlertRed,
-                    enabled = !hasActivePickup,
-                    onClick = { onRequestPickup(PickupUrgency.FULL) },
-                    modifier = Modifier.weight(1f)
-                )
-            }
         }
     }
 }
@@ -606,4 +593,107 @@ private fun MapNoKeyFallbackView(
             }
         }
     }
+}
+
+/**
+ * 繪製衛星地圖專用「高對比圓形車種徽章＋車名標籤」圖樣，
+ * 與農地的水滴圖釘清楚區隔（割稻機橘圓 🌾／耕耘機綠圓 🚜／載稻車藍圓 🚛）。
+ */
+private fun createVehicleMarkerBitmap(
+    density: Float,
+    role: VehicleRole,
+    label: String
+): BitmapDescriptor {
+    val bgColor = when (role) {
+        VehicleRole.HARVESTER -> android.graphics.Color.parseColor("#EA580C")
+        VehicleRole.TRACTOR -> android.graphics.Color.parseColor("#15803D")
+        VehicleRole.GRAIN_TRUCK -> android.graphics.Color.parseColor("#0284C7")
+        VehicleRole.NONE -> android.graphics.Color.parseColor("#64748B")
+    }
+    val emoji = when (role) {
+        VehicleRole.HARVESTER -> "🌾"
+        VehicleRole.TRACTOR -> "🚜"
+        VehicleRole.GRAIN_TRUCK -> "🚛"
+        VehicleRole.NONE -> "🚗"
+    }
+    val cleanLabel = label.trim().ifBlank { role.label }
+        .let { if (it.length > 8) it.take(7) + "…" else it }
+
+    val circleRadius = 22f * density
+    val borderWidth = 3f * density
+    val shadowPad = 4f * density
+
+    val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = 12f * density
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        textAlign = Paint.Align.CENTER
+    }
+    val pillPadH = 8f * density
+    val pillPadV = 4f * density
+    val textWidth = labelPaint.measureText(cleanLabel)
+    val textMetrics = labelPaint.fontMetrics
+    val textHeight = textMetrics.descent - textMetrics.ascent
+
+    val pillWidth = (textWidth + pillPadH * 2f).coerceAtLeast(circleRadius * 2f)
+    val pillHeight = textHeight + pillPadV * 2f
+    val gap = 4f * density
+
+    val totalWidth = (maxOf(circleRadius * 2f + borderWidth * 2f, pillWidth) + shadowPad * 2f).toInt().coerceAtLeast(1)
+    val totalHeight = (circleRadius * 2f + borderWidth * 2f + gap + pillHeight + shadowPad * 2f).toInt().coerceAtLeast(1)
+
+    val bitmap = Bitmap.createBitmap(totalWidth, totalHeight, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val cx = totalWidth / 2f
+    val cy = shadowPad + borderWidth + circleRadius
+
+    // 1. 圓形徽章底色與陰影
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(95, 0, 0, 0)
+    }
+    canvas.drawCircle(cx, cy + 2f * density, circleRadius + borderWidth, shadowPaint)
+
+    val whiteRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+    }
+    canvas.drawCircle(cx, cy, circleRadius + borderWidth, whiteRingPaint)
+
+    val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = bgColor
+    }
+    canvas.drawCircle(cx, cy, circleRadius, circlePaint)
+
+    // 2. 車種 Emoji 置中繪製
+    val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 22f * density
+        textAlign = Paint.Align.CENTER
+    }
+    val em = emojiPaint.fontMetrics
+    val emojiBaseline = cy - (em.ascent + em.descent) / 2f
+    canvas.drawText(emoji, cx, emojiBaseline, emojiPaint)
+
+    // 3. 底部高對比深色車名膠囊標籤
+    val pillTop = cy + circleRadius + borderWidth + gap
+    val pillRect = RectF(
+        cx - pillWidth / 2f,
+        pillTop,
+        cx + pillWidth / 2f,
+        pillTop + pillHeight
+    )
+    val cornerRadius = pillHeight / 2f
+    val pillBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.argb(235, 17, 24, 39)
+    }
+    val pillStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 1.5f * density
+    }
+    canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillBgPaint)
+    canvas.drawRoundRect(pillRect, cornerRadius, cornerRadius, pillStrokePaint)
+
+    val labelBaseline = pillRect.centerY() - (textMetrics.ascent + textMetrics.descent) / 2f
+    canvas.drawText(cleanLabel, cx, labelBaseline, labelPaint)
+
+    return BitmapDescriptorFactory.fromBitmap(bitmap)
 }

@@ -74,6 +74,16 @@ class LocationSharingService : Service() {
 
         startForeground(NOTIFICATION_ID, buildNotification())
 
+        // 啟動當下立刻抓一次最新已知定位回報，讓地圖馬上顯示車輛不用等第一個 10 秒週期
+        fusedClient.lastLocation.addOnSuccessListener { loc ->
+            if (loc != null) {
+                val repo = (application as? FarmNavApplication)?.repository ?: return@addOnSuccessListener
+                serviceScope.launch {
+                    repo.updateSelfLocation(loc.latitude, loc.longitude)
+                }
+            }
+        }
+
         val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 10_000L)
             .setMinUpdateIntervalMillis(5_000L)
             .build()

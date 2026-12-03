@@ -54,6 +54,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -127,206 +128,154 @@ fun ScheduleScreen(
     var stampingTaskId by remember { mutableStateOf<String?>(null) }
     var showSwitchTaskDialog by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
-        // 頂部大字日期與所屬群組標題列
-        Surface(
-            color = Color.White,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
-            modifier = Modifier.fillMaxWidth()
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(onClick = { onShiftDate(-1) }) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = "前一天",
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable { onSelectToday() }
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        uiState.myGroup?.let { GroupBadge(it) }
-                        Text(
-                            text = "${uiState.selectedDate}（${dayOfWeekZh(uiState.selectedDate.dayOfWeek)}）",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = FarmColors.InkBlack
-                        )
-                    }
-                    Text(
-                        text = if (uiState.isMaintainer) {
-                            "今日排程共 ${uiState.scheduleItems.size} 塊田"
-                        } else {
-                            "本組今天共 ${uiState.scheduleItems.size} 塊田"
-                        },
-                        fontSize = 16.sp,
-                        color = FarmColors.FieldGreenDark,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-                IconButton(onClick = { onShiftDate(1) }) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = "後一天",
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-        }
-
-        // 維護者提供「工作卡模式 / 排程清單」切換，以及群組／作業篩選、距離排序與批次加田
-        if (uiState.isMaintainer) {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = !isSingleCardMode,
-                    onClick = { isSingleCardMode = false },
-                    label = { Text("📋 排程清單", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
-                )
-                FilterChip(
-                    selected = isSingleCardMode,
-                    onClick = { isSingleCardMode = true },
-                    label = { Text("🚗 一次一張工作卡", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
-                )
-            }
-
-            if (!isSingleCardMode) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.groupFilterId == null,
-                        onClick = { onFilterGroup(null) },
-                        label = { Text("全部組別", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    uiState.groups.forEach { g ->
-                        FilterChip(
-                            selected = uiState.groupFilterId == g.id,
-                            onClick = { onFilterGroup(g.id) },
-                            label = { Text(g.name, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.workTypeFilter == null,
-                        onClick = { onFilterWorkType(null) },
-                        label = { Text("全部作業", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
-                    )
-                    WorkType.entries.forEach { wt ->
-                        FilterChip(
-                            selected = uiState.workTypeFilter == wt,
-                            onClick = { onFilterWorkType(wt) },
-                            label = { Text(wt.label, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FarmOutlinedActionButton(
-                        text = "距離排序",
-                        icon = Icons.Default.NearMe,
-                        onClick = onSortByDistance,
-                        modifier = Modifier.weight(1f)
-                    )
-                    FarmActionButton(
-                        text = "加入農地",
-                        icon = Icons.Default.Add,
-                        onClick = { showAddDialog = true },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (uiState.scheduleItems.isEmpty()) {
+            // 頂部固定大字日期與所屬群組標題列（其餘控制列與篩選併入下方可捲動區，大幅釋放卡片可視空間）
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                 color = Color.White,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.5.dp, Color(0xFFD1D5DB))
+                border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
-                    modifier = Modifier.padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(
-                        text = "這一天沒有排定工作",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (uiState.isMaintainer) {
-                            "點擊上方「加入農地」指派各組今日田地。"
-                        } else {
-                            "目前本組今天尚無排程，或請點左右箭頭切換日期。"
-                        },
-                        color = FarmColors.NeutralGray,
-                        fontSize = 17.sp
-                    )
+                    IconButton(onClick = { onShiftDate(-1) }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = "前一天",
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onSelectToday() }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            uiState.myGroup?.let { GroupBadge(it) }
+                            Text(
+                                text = "${uiState.selectedDate}（${dayOfWeekZh(uiState.selectedDate.dayOfWeek)}）",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = FarmColors.InkBlack
+                            )
+                        }
+                        Text(
+                            text = if (uiState.isMaintainer) {
+                                "今日排程共 ${uiState.scheduleItems.size} 塊田"
+                            } else {
+                                "本組今天共 ${uiState.scheduleItems.size} 塊田"
+                            },
+                            fontSize = 15.sp,
+                            color = FarmColors.FieldGreenDark,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    IconButton(onClick = { onShiftDate(1) }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "後一天",
+                            modifier = Modifier.size(32.dp)
+                        )
+                    }
                 }
             }
-        } else if (isSingleCardMode) {
-            val incompleteItems = uiState.scheduleItems.filter { it.task.status != TaskStatus.COMPLETED }
-            val completedItems = uiState.scheduleItems.filter { it.task.status == TaskStatus.COMPLETED }
-            val completedCount = completedItems.size
-            val totalCount = uiState.scheduleItems.size
-            val completedAreaFen = completedItems.sumOf { it.field.areaFen }
-            val remainingAreaFen = incompleteItems.sumOf { it.field.areaFen }
 
-            // 若正在蓋章動畫中，先穩住顯示剛完工的那張卡（避免還沒播完就瞬間跳掉）
-            val activeItem = stampingTaskId?.let { sid -> uiState.scheduleItems.firstOrNull { it.task.id == sid } }
-                ?: incompleteItems.firstOrNull { it.task.id == focusedTaskId }
-                ?: incompleteItems.firstOrNull { it.task.status == TaskStatus.IN_PROGRESS }
-                ?: incompleteItems.firstOrNull()
+            Spacer(Modifier.height(10.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // 頂部進度列：第幾塊 ＋ 平滑進度條 ＋ 已完成／未完成面積（分）
-                DailyProgressSummaryCard(
-                    completedCount = completedCount,
-                    totalCount = totalCount,
-                    remainingCount = incompleteItems.size,
-                    completedAreaFen = completedAreaFen,
-                    remainingAreaFen = remainingAreaFen
-                )
+            if (uiState.scheduleItems.isEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (uiState.isMaintainer) {
+                        MaintainerScheduleControls(
+                            uiState = uiState,
+                            isSingleCardMode = isSingleCardMode,
+                            onChangeSingleCardMode = { isSingleCardMode = it },
+                            onFilterGroup = onFilterGroup,
+                            onFilterWorkType = onFilterWorkType,
+                            onSortByDistance = onSortByDistance
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        color = Color.White,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.5.dp, Color(0xFFD1D5DB))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "這一天沒有排定工作",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = if (uiState.isMaintainer) {
+                                    "點擊右下角「加入農地」指派各組今日田地。"
+                                } else {
+                                    "目前本組今天尚無排程，或請點左右箭頭切換日期。"
+                                },
+                                color = FarmColors.NeutralGray,
+                                fontSize = 17.sp
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(88.dp))
+                }
+            } else if (isSingleCardMode) {
+                val incompleteItems = uiState.scheduleItems.filter { it.task.status != TaskStatus.COMPLETED }
+                val completedItems = uiState.scheduleItems.filter { it.task.status == TaskStatus.COMPLETED }
+                val completedCount = completedItems.size
+                val totalCount = uiState.scheduleItems.size
+                val completedAreaFen = completedItems.sumOf { it.field.areaFen }
+                val remainingAreaFen = incompleteItems.sumOf { it.field.areaFen }
+
+                // 若正在蓋章動畫中，先穩住顯示剛完工的那張卡（避免還沒播完就瞬間跳掉）
+                val activeItem = stampingTaskId?.let { sid -> uiState.scheduleItems.firstOrNull { it.task.id == sid } }
+                    ?: incompleteItems.firstOrNull { it.task.id == focusedTaskId }
+                    ?: incompleteItems.firstOrNull { it.task.status == TaskStatus.IN_PROGRESS }
+                    ?: incompleteItems.firstOrNull()
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (uiState.isMaintainer) {
+                        MaintainerScheduleControls(
+                            uiState = uiState,
+                            isSingleCardMode = isSingleCardMode,
+                            onChangeSingleCardMode = { isSingleCardMode = it },
+                            onFilterGroup = onFilterGroup,
+                            onFilterWorkType = onFilterWorkType,
+                            onSortByDistance = onSortByDistance
+                        )
+                    }
+                    // 頂部進度列：第幾塊 ＋ 平滑進度條 ＋ 已完成／未完成面積（分）
+                    DailyProgressSummaryCard(
+                        completedCount = completedCount,
+                        totalCount = totalCount,
+                        remainingCount = incompleteItems.size,
+                        completedAreaFen = completedAreaFen,
+                        remainingAreaFen = remainingAreaFen
+                    )
 
                 // 舊卡片往左滑出、下一塊新卡片從右邊滑入的平滑轉場動畫
                 AnimatedContent(
@@ -521,44 +470,73 @@ fun ScheduleScreen(
                     }
                 )
             }
-        } else {
-            val completedItems = uiState.scheduleItems.filter { it.task.status == TaskStatus.COMPLETED }
-            val incompleteItems = uiState.scheduleItems.filter { it.task.status != TaskStatus.COMPLETED }
-            DailyProgressSummaryCard(
-                completedCount = completedItems.size,
-                totalCount = uiState.scheduleItems.size,
-                remainingCount = incompleteItems.size,
-                completedAreaFen = completedItems.sumOf { it.field.areaFen },
-                remainingAreaFen = incompleteItems.sumOf { it.field.areaFen }
-            )
-            Spacer(Modifier.height(10.dp))
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 84.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                itemsIndexed(uiState.scheduleItems, key = { _, item -> item.task.id }) { index, item ->
-                    ScheduleTaskCard(
-                        index = index,
-                        totalCount = uiState.scheduleItems.size,
-                        isMaintainer = uiState.isMaintainer,
-                        item = item,
-                        onOpenDetail = { onOpenFieldDetail(item.field.id) },
-                        onMoveUp = { onMoveTask(index, index - 1) },
-                        onMoveDown = { onMoveTask(index, index + 1) },
-                        onNavigate = {
-                            ExternalIntents.openGoogleMapsNavigation(
-                                context,
-                                item.field.entryLat,
-                                item.field.entryLng,
-                                item.field.name
+            } else {
+                val completedItems = uiState.scheduleItems.filter { it.task.status == TaskStatus.COMPLETED }
+                val incompleteItems = uiState.scheduleItems.filter { it.task.status != TaskStatus.COMPLETED }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 100.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (uiState.isMaintainer) {
+                        item(key = "maintainer_controls") {
+                            MaintainerScheduleControls(
+                                uiState = uiState,
+                                isSingleCardMode = isSingleCardMode,
+                                onChangeSingleCardMode = { isSingleCardMode = it },
+                                onFilterGroup = onFilterGroup,
+                                onFilterWorkType = onFilterWorkType,
+                                onSortByDistance = onSortByDistance
                             )
-                        },
-                        onChangeStatus = { newStatus -> onUpdateTaskStatus(item.task.id, newStatus) },
-                        onRequestPickup = { urgency -> onRequestPickup(item.task.id, item.field.id, urgency) },
-                        onDelete = { onDeleteTask(item.task.id) }
-                    )
+                        }
+                    }
+                    item(key = "progress_summary") {
+                        DailyProgressSummaryCard(
+                            completedCount = completedItems.size,
+                            totalCount = uiState.scheduleItems.size,
+                            remainingCount = incompleteItems.size,
+                            completedAreaFen = completedItems.sumOf { it.field.areaFen },
+                            remainingAreaFen = incompleteItems.sumOf { it.field.areaFen }
+                        )
+                    }
+                    itemsIndexed(uiState.scheduleItems, key = { _, item -> item.task.id }) { index, item ->
+                        ScheduleTaskCard(
+                            index = index,
+                            totalCount = uiState.scheduleItems.size,
+                            isMaintainer = uiState.isMaintainer,
+                            item = item,
+                            onOpenDetail = { onOpenFieldDetail(item.field.id) },
+                            onMoveUp = { onMoveTask(index, index - 1) },
+                            onMoveDown = { onMoveTask(index, index + 1) },
+                            onNavigate = {
+                                ExternalIntents.openGoogleMapsNavigation(
+                                    context,
+                                    item.field.entryLat,
+                                    item.field.entryLng,
+                                    item.field.name
+                                )
+                            },
+                            onChangeStatus = { newStatus -> onUpdateTaskStatus(item.task.id, newStatus) },
+                            onRequestPickup = { urgency -> onRequestPickup(item.task.id, item.field.id, urgency) },
+                            onDelete = { onDeleteTask(item.task.id) }
+                        )
+                    }
                 }
             }
+        }
+
+        // 維護者右下角浮動「加入農地」按鈕，不佔用上方卡片閱讀與滑動高度
+        if (uiState.isMaintainer) {
+            ExtendedFloatingActionButton(
+                onClick = { showAddDialog = true },
+                containerColor = FarmColors.FieldGreenDark,
+                contentColor = Color.White,
+                icon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp)) },
+                text = { Text("加入農地", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            )
         }
     }
 
@@ -574,6 +552,93 @@ fun ScheduleScreen(
                 onAddTasks(ids, season, workType, gid)
             }
         )
+    }
+}
+
+@Composable
+private fun MaintainerScheduleControls(
+    uiState: FarmUiState,
+    isSingleCardMode: Boolean,
+    onChangeSingleCardMode: (Boolean) -> Unit,
+    onFilterGroup: (String?) -> Unit,
+    onFilterWorkType: (WorkType?) -> Unit,
+    onSortByDistance: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = !isSingleCardMode,
+                onClick = { onChangeSingleCardMode(false) },
+                label = { Text("📋 排程清單", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+            )
+            FilterChip(
+                selected = isSingleCardMode,
+                onClick = { onChangeSingleCardMode(true) },
+                label = { Text("🚗 一次一張", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+            )
+            if (!isSingleCardMode) {
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = onSortByDistance,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.NearMe, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("距離排序", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+
+        if (!isSingleCardMode) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = uiState.groupFilterId == null,
+                    onClick = { onFilterGroup(null) },
+                    label = { Text("全部組別", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                )
+                uiState.groups.forEach { g ->
+                    FilterChip(
+                        selected = uiState.groupFilterId == g.id,
+                        onClick = { onFilterGroup(g.id) },
+                        label = { Text(g.name, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = uiState.workTypeFilter == null,
+                    onClick = { onFilterWorkType(null) },
+                    label = { Text("全部作業", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                )
+                WorkType.entries.forEach { wt ->
+                    FilterChip(
+                        selected = uiState.workTypeFilter == wt,
+                        onClick = { onFilterWorkType(wt) },
+                        label = { Text(wt.label, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -681,9 +746,8 @@ private fun SingleFocusJobCard(
     onRequestComplete: () -> Unit,
     onRequestPickup: (PickupUrgency) -> Unit
 ) {
-    val hasActivePickup = item.activePickup != null
     val groupColor = FarmColors.parseHexOrDefault(item.group?.colorHex, FarmColors.FieldGreenDark)
-    val borderColor = if (hasActivePickup) FarmColors.AlertRed else groupColor
+    val borderColor = groupColor
 
     Box(modifier = Modifier.fillMaxWidth()) {
         Card(
@@ -701,9 +765,6 @@ private fun SingleFocusJobCard(
             ) {
                 item.group?.let { GroupBadge(it) }
                 TaskStatusBadge(item.task.status)
-                if (item.activePickup != null) {
-                    PickupStatusBadge(item.activePickup.status)
-                }
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = GeoUtils.formatDistance(item.distanceKm),
@@ -791,31 +852,6 @@ private fun SingleFocusJobCard(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
-
-            // 割稻作業兩段式呼叫同組運穀車大按鈕
-            if (item.task.workType == WorkType.HARVEST) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FarmActionButton(
-                        text = "快滿了",
-                        icon = Icons.Default.LocalShipping,
-                        containerColor = FarmColors.HarvestAmber,
-                        enabled = !hasActivePickup,
-                        onClick = { onRequestPickup(PickupUrgency.ALMOST_FULL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FarmActionButton(
-                        text = if (hasActivePickup) "呼叫中" else "滿了快來",
-                        icon = Icons.Default.NotificationsActive,
-                        containerColor = FarmColors.AlertRed,
-                        enabled = !hasActivePickup,
-                        onClick = { onRequestPickup(PickupUrgency.FULL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
         }
         }
 
@@ -879,15 +915,13 @@ private fun ScheduleTaskCard(
     onRequestPickup: (PickupUrgency) -> Unit,
     onDelete: () -> Unit
 ) {
-    val hasActivePickup = item.activePickup != null
     val groupColor = FarmColors.parseHexOrDefault(item.group?.colorHex, FarmColors.FieldGreenDark)
-    val borderColor = if (hasActivePickup) FarmColors.AlertRed else groupColor
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(if (hasActivePickup) 3.dp else 2.dp, borderColor),
+        border = BorderStroke(2.dp, groupColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -952,9 +986,6 @@ private fun ScheduleTaskCard(
             ) {
                 item.group?.let { GroupBadge(it) }
                 TaskStatusBadge(item.task.status)
-                if (item.activePickup != null) {
-                    PickupStatusBadge(item.activePickup.status)
-                }
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = GeoUtils.formatDistance(item.distanceKm),
@@ -1025,31 +1056,6 @@ private fun ScheduleTaskCard(
                     onClick = onNavigate,
                     modifier = Modifier.weight(0.9f)
                 )
-            }
-
-            // 第二排 64dp 兩段式呼叫同組運穀車大按鈕（🟡 快滿了 / 🔴 滿了！馬上來）
-            if (item.task.workType == WorkType.HARVEST && item.task.status != TaskStatus.COMPLETED) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FarmActionButton(
-                        text = "快滿了",
-                        icon = Icons.Default.LocalShipping,
-                        containerColor = FarmColors.HarvestAmber,
-                        enabled = !hasActivePickup,
-                        onClick = { onRequestPickup(PickupUrgency.ALMOST_FULL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    FarmActionButton(
-                        text = if (hasActivePickup) "呼叫中" else "滿了快來",
-                        icon = Icons.Default.NotificationsActive,
-                        containerColor = FarmColors.AlertRed,
-                        enabled = !hasActivePickup,
-                        onClick = { onRequestPickup(PickupUrgency.FULL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
     }

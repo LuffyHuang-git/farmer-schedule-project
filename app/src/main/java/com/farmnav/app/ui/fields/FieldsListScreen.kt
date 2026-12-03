@@ -1,12 +1,16 @@
 package com.farmnav.app.ui.fields
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -406,14 +410,15 @@ private fun LandownerGroupCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.5.dp, FarmColors.FieldGreenDark),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(if (isExpanded) 2.dp else 1.5.dp, FarmColors.FieldGreenDark),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isExpanded) 4.dp else 2.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // 地主摺疊標題列（大字高對比，整塊可點展開／收合）
+            // 地主摺疊標題列（明顯淡綠標頭＋地主徽章，與底下展開的白底農地卡片強烈區隔）
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(if (isExpanded) Color(0xFFDCFCE7) else Color(0xFFECFDF5))
                     .clickable(onClick = onToggleExpand)
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -423,35 +428,53 @@ private fun LandownerGroupCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = bucket.displayName,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = FarmColors.InkBlack
-                        )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                color = FarmColors.FieldGreenDark,
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "地主",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                text = bucket.displayName,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = FarmColors.InkBlack
+                            )
+                        }
                         if (bucket.phone.isNotBlank()) {
                             Text(
                                 text = "📞 ${bucket.phone}",
                                 fontSize = 16.sp,
-                                color = FarmColors.NeutralGray,
+                                color = FarmColors.FieldGreenDark,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                     Surface(
-                        color = FarmColors.FieldGreenLight,
-                        shape = RoundedCornerShape(10.dp)
+                        color = Color.White,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, FarmColors.FieldGreenDark.copy(alpha = 0.4f))
                     ) {
                         Text(
                             text = "${bucket.fields.size} 塊 • ${GeoUtils.formatAreaFenJia(bucket.totalFen)}",
                             color = FarmColors.FieldGreenDark,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(4.dp))
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = if (isExpanded) "收合" else "展開",
@@ -505,27 +528,56 @@ private fun LandownerGroupCard(
             }
 
             if (isExpanded) {
-                HorizontalDivider(color = Color(0xFFE5E7EB))
+                HorizontalDivider(thickness = 2.dp, color = FarmColors.FieldGreenDark.copy(alpha = 0.35f))
+                // 展開後農地清單區：淺灰底色凹槽 ＋ 左側綠色垂直階層線與縮排，主從界線清晰分明
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(12.dp),
+                        .background(Color(0xFFF1F5F9))
+                        .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (bucket.fields.isEmpty()) {
-                        Text(
-                            text = "這位地主目前還沒有農地，點上方「新增他的田」即可直接建立並自動帶入資料。",
-                            fontSize = 15.sp,
-                            color = FarmColors.NeutralGray
+                    Text(
+                        text = "▼ 名下農地（共 ${bucket.fields.size} 塊）",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = FarmColors.FieldGreenDark
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(4.dp)
+                                .fillMaxHeight()
+                                .background(
+                                    FarmColors.FieldGreenDark.copy(alpha = 0.55f),
+                                    shape = RoundedCornerShape(2.dp)
+                                )
                         )
-                    } else {
-                        bucket.fields.forEach { field ->
-                            FieldCardItem(
-                                field = field,
-                                onClick = { onOpenFieldDetail(field.id) },
-                                onNavigate = { onNavigateField(field) },
-                                onDial = { onDialField(field) }
-                            )
+                        Spacer(Modifier.width(10.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (bucket.fields.isEmpty()) {
+                                Text(
+                                    text = "這位地主目前還沒有農地，點上方「新增他的田」即可直接建立並自動帶入資料。",
+                                    fontSize = 15.sp,
+                                    color = FarmColors.NeutralGray
+                                )
+                            } else {
+                                bucket.fields.forEach { field ->
+                                    FieldCardItem(
+                                        field = field,
+                                        onClick = { onOpenFieldDetail(field.id) },
+                                        onNavigate = { onNavigateField(field) },
+                                        onDial = { onDialField(field) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

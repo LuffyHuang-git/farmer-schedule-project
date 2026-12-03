@@ -24,8 +24,10 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.PersistentCacheSettings
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -117,6 +120,8 @@ class FirebaseFarmNavRepository(
         awaitClose { auth.removeAuthStateListener(listener) }
     }
 
+    private val repoScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var lastMarkedOnlineUid: String? = null
     private val cachedSession = MutableStateFlow<AuthSession?>(null)
 
     override fun observeVoiceAlertEnabled(): Flow<Boolean> = prefs.voiceAlertEnabled
@@ -126,6 +131,7 @@ class FirebaseFarmNavRepository(
     override fun observeAuthSession(): Flow<AuthSession?> = authUidFlow.flatMapLatest { uid ->
         if (uid == null) {
             cachedSession.value = null
+            lastMarkedOnlineUid = null
             flowOf(null)
         } else {
             callbackFlow {
@@ -138,6 +144,12 @@ class FirebaseFarmNavRepository(
                             defaultSessionForFirebaseUser(auth.currentUser)
                         }
                         cachedSession.value = session
+                        if (lastMarkedOnlineUid != uid) {
+                            lastMarkedOnlineUid = uid
+                            repoScope.launch {
+                                runCatching { markSelfVehicleOnline(session, isOnline = true) }
+                            }
+                        }
                         _syncStatus.value = _syncStatus.value.copy(
                             isConnected = true,
                             lastSyncTimeMillis = System.currentTimeMillis(),

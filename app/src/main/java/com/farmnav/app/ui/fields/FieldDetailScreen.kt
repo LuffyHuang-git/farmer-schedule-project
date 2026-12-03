@@ -216,31 +216,13 @@ fun FieldDetailScreen(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (isMaintainer) {
-                    FarmActionButton(
-                        text = "加入今日排程",
-                        icon = Icons.Default.EventAvailable,
-                        containerColor = FarmColors.WorkingBlue,
-                        onClick = { showAddScheduleDialog = true },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            if (isMaintainer) {
                 FarmActionButton(
-                    text = "呼叫載穀",
-                    icon = Icons.Default.LocalShipping,
-                    containerColor = FarmColors.AlertRed,
-                    onClick = {
-                        viewModel.requestGrainPickup(
-                            taskId = null,
-                            fieldId = currentField.id,
-                            note = "現場需要運穀車前來接穀"
-                        )
-                    },
-                    modifier = Modifier.weight(1f)
+                    text = "加入今日排程",
+                    icon = Icons.Default.EventAvailable,
+                    containerColor = FarmColors.WorkingBlue,
+                    onClick = { showAddScheduleDialog = true },
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
