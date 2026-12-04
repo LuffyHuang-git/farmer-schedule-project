@@ -538,11 +538,30 @@ export async function createMemberAccount({ username, displayName, password, rol
     updatedAt: now
   });
 
+  const ensureOfflineVehicle = async (uid) => {
+    const vRole = vehicleRole || 'NONE';
+    if (vRole === 'NONE') return;
+    const vehId = `veh_${uid}`;
+    await setDoc(doc(db, 'team_vehicles', vehId), {
+      id: vehId,
+      userId: uid,
+      groupId: groupId || null,
+      displayName: String(displayName || cleanUser).trim(),
+      role: vRole,
+      lat: 23.7975,
+      lng: 120.4640,
+      isSharingLocation: true,
+      isOnline: false,
+      lastSeenAt: now
+    });
+  };
+
   try {
     const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
     const uid = cred.user.uid;
     await signOut(secondaryAuth);
     await setDoc(doc(db, 'users', uid), profilePayload(uid));
+    await ensureOfflineVehicle(uid);
   } catch (err) {
     if (err?.code === 'auth/email-already-in-use') {
       // 若為先前在網頁刪除、但仍留在 Firebase Auth 的舊帳號且密碼相符，自動復活並重建成員資料
@@ -555,6 +574,7 @@ export async function createMemberAccount({ username, displayName, password, rol
           throw new Error(`帳號「${cleanUser}」已存在，請改用其他帳號名稱`);
         }
         await setDoc(doc(db, 'users', uid), profilePayload(uid));
+        await ensureOfflineVehicle(uid);
         return;
       } catch (reviveErr) {
         if (reviveErr?.message?.includes('已存在')) throw reviveErr;
@@ -588,6 +608,19 @@ export async function updateMemberAccount(userId, { displayName, role, vehicleRo
         displayName: String(displayName || '').trim(),
         role: nextVehRole,
         groupId: groupId || null,
+        lastSeenAt: now
+      });
+    } else {
+      await setDoc(doc(db, 'team_vehicles', vehId), {
+        id: vehId,
+        userId,
+        groupId: groupId || null,
+        displayName: String(displayName || '').trim(),
+        role: nextVehRole,
+        lat: 23.7975,
+        lng: 120.4640,
+        isSharingLocation: true,
+        isOnline: false,
         lastSeenAt: now
       });
     }

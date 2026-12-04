@@ -1325,6 +1325,11 @@ window.openUserEditor = function (userId) {
   const delBtn = document.getElementById('btnDeleteUser');
   const pwdLabel = document.getElementById('editUserPasswordLabel');
 
+  const pwdWrap = document.getElementById('editUserPasswordWrap');
+  const pwdHint = document.getElementById('editUserPasswordHint');
+  const pwdInput = document.getElementById('editUserPassword');
+  const pwdToggle = document.getElementById('btnToggleUserPwd');
+
   if (!userId) {
     document.getElementById('userEditorTitle').textContent = '新增成員帳號';
     document.getElementById('editUserId').value = '';
@@ -1334,8 +1339,12 @@ window.openUserEditor = function (userId) {
     document.getElementById('editUserRole').value = 'USER';
     document.getElementById('editUserVehicleRole').value = 'NONE';
     document.getElementById('editUserGroupId').value = '';
-    document.getElementById('editUserPassword').value = '';
-    pwdLabel.textContent = '登入密碼 *（至少 4 碼）';
+    pwdInput.value = '';
+    pwdInput.type = 'text';
+    if (pwdToggle) pwdToggle.textContent = '🙈 隱藏';
+    pwdWrap?.classList.remove('hidden');
+    pwdHint?.classList.add('hidden');
+    pwdLabel.textContent = '登入密碼 *（至少 6 碼，預設明文防打錯）';
     delBtn.classList.add('hidden');
   } else {
     const u = state.users.find((x) => x.id === userId);
@@ -1348,8 +1357,9 @@ window.openUserEditor = function (userId) {
     document.getElementById('editUserRole').value = u.role;
     document.getElementById('editUserVehicleRole').value = u.vehicleRole || 'NONE';
     document.getElementById('editUserGroupId').value = u.groupId || '';
-    document.getElementById('editUserPassword').value = '';
-    pwdLabel.textContent = '重設密碼（選填，留空則維持原密碼）';
+    pwdInput.value = '';
+    pwdWrap?.classList.add('hidden');
+    pwdHint?.classList.remove('hidden');
     delBtn.classList.toggle('hidden', u.id === state.currentUser?.id);
   }
 };
@@ -1971,6 +1981,14 @@ function bindEvents() {
 
   // 成員帳號管理事件（維護者）
   document.getElementById('btnAddUser').addEventListener('click', () => openUserEditor(null));
+  document.getElementById('btnToggleUserPwd')?.addEventListener('click', () => {
+    const input = document.getElementById('editUserPassword');
+    const btn = document.getElementById('btnToggleUserPwd');
+    if (!input || !btn) return;
+    const isText = input.type === 'text';
+    input.type = isText ? 'password' : 'text';
+    btn.textContent = isText ? '👁 顯示' : '🙈 隱藏';
+  });
   document.getElementById('btnCloseUserEditor').addEventListener('click', () => {
     document.getElementById('userEditorCard').classList.add('hidden');
   });

@@ -284,16 +284,16 @@
               <h3 id="userEditorTitle">新增成員帳號</h3>
               <button class="btn-icon" id="btnCloseUserEditor">✕</button>
             </div>
-            <form id="userForm" class="form-grid">
+            <form id="userForm" class="form-grid" autocomplete="off">
               <input type="hidden" id="editUserId" />
               <div class="form-row-2">
                 <label>
                   登入帳號 *
-                  <input type="text" id="editUserUsername" class="input" required placeholder="例如：ahong" />
+                  <input type="text" id="editUserUsername" class="input" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="例如：g1" />
                 </label>
                 <label>
                   顯示姓名 *
-                  <input type="text" id="editUserDisplayName" class="input" required placeholder="例如：阿宏" />
+                  <input type="text" id="editUserDisplayName" class="input" required autocomplete="off" placeholder="例如：割稻01" />
                 </label>
               </div>
               <div class="form-row-2">
@@ -320,10 +320,16 @@
                   <option value="">不指派群組</option>
                 </select>
               </label>
-              <label>
-                <span id="editUserPasswordLabel">登入密碼 *（至少 6 碼）</span>
-                <input type="password" id="editUserPassword" class="input" placeholder="輸入密碼（新增必填，至少 6 碼）" />
+              <label id="editUserPasswordWrap">
+                <span id="editUserPasswordLabel">登入密碼 *（至少 6 碼，預設明文防打錯）</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <input type="text" id="editUserPassword" class="input" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="輸入密碼（新增必填，至少 6 碼）" style="flex:1;" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btnToggleUserPwd" style="white-space:nowrap;">🙈 隱藏</button>
+                </div>
               </label>
+              <div id="editUserPasswordHint" class="item-meta hidden" style="padding:6px 8px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
+                ℹ️ Firebase 免費版無法從網頁直接改他人密碼；如需重設，請先刪除此帳號並至 Firebase Authentication 移除舊憑證後重建。
+              </div>
               <div class="editor-actions">
                 <button type="submit" class="btn btn-primary">💾 儲存帳號</button>
                 <button type="button" class="btn btn-danger-outline hidden" id="btnDeleteUser">刪除帳號</button>
@@ -581,7 +587,7 @@
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script type="module" src="/firebase-backend.js?v=1"></script>
-  <script src="/app.js?v=12" defer></script>
+  <script type="module" src="/firebase-backend.js?v=3"></script>
+  <script src="/app.js?v=15" defer></script>
 </body>
 </html>
