@@ -526,24 +526,42 @@ export async function createMemberAccount({ username, displayName, password, rol
   if (!password || String(password).length < 6) throw new Error('Firebase 帳號密碼至少需 6 碼');
 
   const email = usernameToEmail(cleanUser);
+  const now = Date.now();
+  const profilePayload = (uid) => ({
+    id: uid,
+    username: cleanUser,
+    displayName: String(displayName || cleanUser).trim(),
+    role: role === 'MAINTAINER' ? 'MAINTAINER' : 'USER',
+    vehicleRole: vehicleRole || 'NONE',
+    groupId: groupId || null,
+    createdAt: now,
+    updatedAt: now
+  });
+
   try {
     const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);
     const uid = cred.user.uid;
     await signOut(secondaryAuth);
-    const now = Date.now();
-    await setDoc(doc(db, 'users', uid), {
-      id: uid,
-      username: cleanUser,
-      displayName: String(displayName || cleanUser).trim(),
-      role: role === 'MAINTAINER' ? 'MAINTAINER' : 'USER',
-      vehicleRole: vehicleRole || 'NONE',
-      groupId: groupId || null,
-      createdAt: now,
-      updatedAt: now
-    });
+    await setDoc(doc(db, 'users', uid), profilePayload(uid));
   } catch (err) {
     if (err?.code === 'auth/email-already-in-use') {
-      throw new Error(`帳號「${cleanUser}」已存在，請改用其他帳號名稱`);
+      // 若為先前在網頁刪除、但仍留在 Firebase Auth 的舊帳號且密碼相符，自動復活並重建成員資料
+      try {
+        const existingCred = await signInWithEmailAndPassword(secondaryAuth, email, password);
+        const uid = existingCred.user.uid;
+        await signOut(secondaryAuth);
+        const userSnap = await getDoc(doc(db, 'users', uid));
+        if (userSnap.exists()) {
+          throw new Error(`帳號「${cleanUser}」已存在，請改用其他帳號名稱`);
+        }
+        await setDoc(doc(db, 'users', uid), profilePayload(uid));
+        return;
+      } catch (reviveErr) {
+        if (reviveErr?.message?.includes('已存在')) throw reviveErr;
+        throw new Error(
+          `帳號「${cleanUser}」的登入憑證仍留在 Firebase Authentication。若要重用此名稱，請至 Firebase 主控台（Authentication → Users）刪除 ${email}，或輸入原密碼以復活該帳號。`
+        );
+      }
     }
     throw new Error(err?.message || '建立帳號失敗');
   }
