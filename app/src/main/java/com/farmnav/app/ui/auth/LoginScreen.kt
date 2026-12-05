@@ -162,37 +162,6 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Firebase 雲端自動同步提示（長輩完全不用填伺服器網址）
-                Surface(
-                    color = FarmColors.FieldGreenLight,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, FarmColors.FieldGreen),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "☁️ Google Firebase 雲端即時同步（免設網址，田間斷網自動暫存）",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = FarmColors.FieldGreenDark,
-                        modifier = Modifier.padding(12.dp)
-                    )
-                }
-
-                // 僅在 Debug 開發版顯示快速填入按鈕；Google Play 正式版自動隱藏
-                if (BuildConfig.DEBUG) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        TextButton(onClick = {
-                            username = "admin"
-                            password = "admin123"
-                        }) {
-                            Text("快速填入 admin 帳號", fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
                 // 底部清楚顯示 App 版本號，方便團隊核對是否為最新版
                 Text(
                     text = "版本 v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",

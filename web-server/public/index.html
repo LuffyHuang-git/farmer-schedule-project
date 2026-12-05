@@ -27,18 +27,14 @@
         </label>
         <label>
           密碼
-          <input type="password" id="loginPassword" class="input" required autocomplete="current-password" placeholder="請輸入密碼" />
+          <div style="display:flex; gap:6px; align-items:center; width:100%;">
+            <input type="password" id="loginPassword" class="input" required autocomplete="current-password" placeholder="請輸入密碼" style="flex:1; min-width:0; width:auto;" />
+            <button type="button" class="btn btn-outline btn-sm" id="btnToggleLoginPwd" style="white-space:nowrap; flex-shrink:0;">👁 顯示</button>
+          </div>
         </label>
         <div id="loginErrorBox" class="note-box hidden"></div>
         <button type="submit" class="btn btn-primary" style="padding:11px; font-size:15px;">🔐 登入系統</button>
       </form>
-      <div class="quick-login-box">
-        <span class="hint-small">快速填入預設測試帳號：</span>
-        <div class="item-actions" style="margin-top:6px;">
-          <button type="button" class="btn btn-sm btn-outline" id="btnFillAdmin">👑 維護者 (admin)</button>
-          <button type="button" class="btn btn-sm btn-outline" id="btnFillDriver">🚜 一般使用者 (driver)</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -322,9 +318,9 @@
               </label>
               <label id="editUserPasswordWrap">
                 <span id="editUserPasswordLabel">登入密碼 *（至少 6 碼，預設明文防打錯）</span>
-                <div style="display:flex; gap:6px; align-items:center;">
-                  <input type="text" id="editUserPassword" class="input" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="輸入密碼（新增必填，至少 6 碼）" style="flex:1;" />
-                  <button type="button" class="btn btn-outline btn-sm" id="btnToggleUserPwd" style="white-space:nowrap;">🙈 隱藏</button>
+                <div style="display:flex; gap:6px; align-items:center; width:100%;">
+                  <input type="text" id="editUserPassword" class="input" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="輸入密碼（新增必填，至少 6 碼）" style="flex:1; min-width:0; width:auto;" />
+                  <button type="button" class="btn btn-outline btn-sm" id="btnToggleUserPwd" style="white-space:nowrap; flex-shrink:0;">🙈 隱藏</button>
                 </div>
               </label>
               <div id="editUserPasswordHint" class="item-meta hidden" style="padding:6px 8px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0;">
@@ -588,6 +584,6 @@
     crossorigin=""
   ></script>
   <script type="module" src="/firebase-backend.js?v=3"></script>
-  <script src="/app.js?v=15" defer></script>
+  <script src="/app.js?v=17" defer></script>
 </body>
 </html>

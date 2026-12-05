@@ -1490,16 +1490,7 @@ function connectSse() {
 }
 
 function bindEvents() {
-  // 登入表單與預設測試帳號快速填入
-  document.getElementById('btnFillAdmin').addEventListener('click', () => {
-    document.getElementById('loginUsername').value = 'admin';
-    document.getElementById('loginPassword').value = 'admin123';
-  });
-  document.getElementById('btnFillDriver').addEventListener('click', () => {
-    document.getElementById('loginUsername').value = 'driver';
-    document.getElementById('loginPassword').value = 'driver123';
-  });
-
+  // 登入表單
   document.getElementById('loginForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const errBox = document.getElementById('loginErrorBox');
@@ -1980,6 +1971,15 @@ function bindEvents() {
   });
 
   // 成員帳號管理事件（維護者）
+  document.getElementById('btnToggleLoginPwd')?.addEventListener('click', () => {
+    const input = document.getElementById('loginPassword');
+    const btn = document.getElementById('btnToggleLoginPwd');
+    if (!input || !btn) return;
+    const isText = input.type === 'text';
+    input.type = isText ? 'password' : 'text';
+    btn.textContent = isText ? '👁 顯示' : '🙈 隱藏';
+  });
+
   document.getElementById('btnAddUser').addEventListener('click', () => openUserEditor(null));
   document.getElementById('btnToggleUserPwd')?.addEventListener('click', () => {
     const input = document.getElementById('editUserPassword');
