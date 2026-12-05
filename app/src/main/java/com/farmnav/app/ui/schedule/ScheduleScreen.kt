@@ -157,29 +157,29 @@ fun ScheduleScreen(
                     }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { onSelectToday() }
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onSelectToday() }
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             uiState.myGroup?.let { GroupBadge(it) }
-                            Text(
+                            SingleLineButtonText(
                                 text = "${uiState.selectedDate}（${dayOfWeekZh(uiState.selectedDate.dayOfWeek)}）",
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp,
                                 color = FarmColors.InkBlack
                             )
                         }
-                        Text(
+                        SingleLineButtonText(
                             text = if (uiState.isMaintainer) {
                                 "今日排程共 ${uiState.scheduleItems.size} 塊田"
                             } else {
                                 "本組今天共 ${uiState.scheduleItems.size} 塊田"
                             },
-                            fontSize = 15.sp,
-                            color = FarmColors.FieldGreenDark,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 14.sp,
+                            color = FarmColors.FieldGreenDark
                         )
                     }
                     IconButton(onClick = { onShiftDate(1) }) {
@@ -669,13 +669,13 @@ private fun MaintainerScheduleControls(
             FilterChip(
                 selected = uiState.groupFilterId == null,
                 onClick = { onFilterGroup(null) },
-                label = { Text("全部組別", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                label = { Text("全部組別", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             )
             uiState.groups.forEach { g ->
                 FilterChip(
                     selected = uiState.groupFilterId == g.id,
                     onClick = { onFilterGroup(g.id) },
-                    label = { Text(g.name, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    label = { Text(g.name, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 )
             }
             OutlinedButton(
@@ -699,13 +699,13 @@ private fun MaintainerScheduleControls(
             FilterChip(
                 selected = uiState.workTypeFilter == null,
                 onClick = { onFilterWorkType(null) },
-                label = { Text("全部作業", fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                label = { Text("全部作業", fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             )
             WorkType.entries.forEach { wt ->
                 FilterChip(
                     selected = uiState.workTypeFilter == wt,
                     onClick = { onFilterWorkType(wt) },
-                    label = { Text(wt.label, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+                    label = { Text(wt.label, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                 )
             }
         }
@@ -836,7 +836,9 @@ private fun SingleFocusJobCard(
                     text = GeoUtils.formatDistance(item.distanceKm),
                     fontWeight = FontWeight.ExtraBold,
                     color = FarmColors.WorkingBlue,
-                    fontSize = 20.sp
+                    fontSize = 20.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -1000,6 +1002,8 @@ private fun ScheduleTaskCard(
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 20.sp,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                         )
                     }
@@ -1008,11 +1012,12 @@ private fun ScheduleTaskCard(
                             text = item.field.name,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = FarmColors.InkBlack
+                            color = FarmColors.InkBlack,
+                            maxLines = 2
                         )
-                        Text(
+                        SingleLineButtonText(
                             text = "${item.field.ownerName.ifBlank { "未填農友" }}  •  ${GeoUtils.formatAreaFenOnly(item.field.areaFen)}",
-                            fontSize = 18.sp,
+                            fontSize = 16.sp,
                             color = FarmColors.NeutralGray,
                             fontWeight = FontWeight.Bold
                         )
@@ -1047,7 +1052,9 @@ private fun ScheduleTaskCard(
                     text = GeoUtils.formatDistance(item.distanceKm),
                     fontWeight = FontWeight.ExtraBold,
                     color = FarmColors.WorkingBlue,
-                    fontSize = 18.sp
+                    fontSize = 18.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 

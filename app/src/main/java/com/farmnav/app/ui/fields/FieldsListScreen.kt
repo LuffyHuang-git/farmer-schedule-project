@@ -248,12 +248,12 @@ fun FieldsListScreen(
             FilterChip(
                 selected = groupByOwner,
                 onClick = { groupByOwner = true },
-                label = { Text("👤 依地主分類", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+                label = { Text("👤 依地主分類", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) }
             )
             FilterChip(
                 selected = !groupByOwner,
                 onClick = { groupByOwner = false },
-                label = { Text("📋 全部農地", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+                label = { Text("📋 全部農地", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false) }
             )
         }
 

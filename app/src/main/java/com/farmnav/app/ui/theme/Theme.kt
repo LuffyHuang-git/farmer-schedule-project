@@ -4,9 +4,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.sp
 
 // 針對 50～60 歲以上使用者於大太陽、農機駕駛艙內高對比大字可視性設計
@@ -103,9 +106,17 @@ private val FarmTypography = Typography(
 
 @Composable
 fun FarmNavTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = FarmLightColorScheme,
-        typography = FarmTypography,
-        content = content
+    // App 本身已採戶外高對比大字設計，將系統 fontScale 上限鎖定為 1.0f，避免系統調大字體時造成按鈕與卡片文字換行跑版
+    val currentDensity = LocalDensity.current
+    val clampedDensity = Density(
+        density = currentDensity.density,
+        fontScale = currentDensity.fontScale.coerceIn(0.85f, 1.0f)
     )
+    CompositionLocalProvider(LocalDensity provides clampedDensity) {
+        MaterialTheme(
+            colorScheme = FarmLightColorScheme,
+            typography = FarmTypography,
+            content = content
+        )
+    }
 }
