@@ -251,18 +251,20 @@ fun FieldDetailScreen(
                 }
             }
 
-            // 歷史期作作業紀錄
-            Text("歷史作業與排程紀錄（${history.size} 筆）", style = MaterialTheme.typography.titleMedium)
-            if (history.isEmpty()) {
-                Text(
-                    text = "此農地尚無作業歷史紀錄。",
-                    color = FarmColors.NeutralGray,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    history.forEach { task ->
-                        HistoryTaskRow(task)
+            // 歷史期作作業紀錄（僅維護者顯示，現場工作者帳號保持畫面精簡）
+            if (isMaintainer) {
+                Text("歷史作業與排程紀錄（${history.size} 筆）", style = MaterialTheme.typography.titleMedium)
+                if (history.isEmpty()) {
+                    Text(
+                        text = "此農地尚無作業歷史紀錄。",
+                        color = FarmColors.NeutralGray,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        history.forEach { task ->
+                            HistoryTaskRow(task)
+                        }
                     }
                 }
             }

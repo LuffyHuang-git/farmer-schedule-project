@@ -75,8 +75,21 @@ function clearSubscriptions() {
 
 async function ensureUserProfile(fbUser) {
   const userRef = doc(db, 'users', fbUser.uid);
-  const snap = await getDoc(userRef);
-  if (snap.exists()) {
+  let snap = null;
+  // 剛登入完成時 Firestore 連線可能晚數百毫秒才同步到新的 Auth Token，遇暫時性 permission-denied 自動重試
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      snap = await getDoc(userRef);
+      break;
+    } catch (err) {
+      const msg = String(err?.message || '');
+      const isPerm = err?.code === 'permission-denied' || msg.includes('Missing or insufficient permissions');
+      if (!isPerm || attempt === 4) throw err;
+      await fbUser.getIdToken(true).catch(() => {});
+      await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+    }
+  }
+  if (snap && snap.exists()) {
     return { id: fbUser.uid, ...snap.data() };
   }
   const email = fbUser.email || '';
@@ -192,6 +205,7 @@ export async function firebaseLogin(username, password) {
   if (!email) throw new Error('請輸入帳號');
   try {
     const cred = await signInWithEmailAndPassword(auth, email, password);
+    await cred.user.getIdToken(true);
     const profile = await ensureUserProfile(cred.user);
     currentProfile = profile;
     return profile;
