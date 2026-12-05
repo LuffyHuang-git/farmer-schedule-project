@@ -161,9 +161,10 @@ export function initFirebaseSync({ onAuthReady, onSnapshotUpdate, onConnectionSt
 
       const emit = () => onSnapshotUpdate({ ...cachedSnapshot, currentUser: currentProfile });
 
-      const sub = (colName, key, sortFn) => {
+      const sub = (colNameOrQuery, key, sortFn, label = key) => {
+        const ref = typeof colNameOrQuery === 'string' ? collection(db, colNameOrQuery) : colNameOrQuery;
         const unsub = onSnapshot(
-          collection(db, colName),
+          ref,
           (snap) => {
             const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
             if (sortFn) rows.sort(sortFn);
@@ -176,21 +177,31 @@ export function initFirebaseSync({ onAuthReady, onSnapshotUpdate, onConnectionSt
             emit();
           },
           (err) => {
-            console.error(`[Firestore ${colName}]`, err);
+            console.error(`[Firestore ${label}]`, err);
             onConnectionStatus(false, `同步異常：${err.message}`);
           }
         );
         activeUnsubs.push(unsub);
       };
 
+      // 僅監聽近 90 天起的排程（涵蓋完整期作與未來排程），避免隨歷史累積暴增讀取量
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 90);
+      const cutoffDateStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+      const recentTasksQuery = query(
+        collection(db, 'schedule_tasks'),
+        where('scheduledDate', '>=', cutoffDateStr)
+      );
+
       sub('team_groups', 'groups', (a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       sub('landowners', 'landowners', (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       sub('field_plots', 'fields', (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-      sub('schedule_tasks', 'tasks', (a, b) => {
+      sub(recentTasksQuery, 'tasks', (a, b) => {
         if (a.scheduledDate !== b.scheduledDate) return String(b.scheduledDate).localeCompare(String(a.scheduledDate));
         return (a.sortOrder || 0) - (b.sortOrder || 0);
-      });
-      sub('grain_pickup_requests', 'pickups', (a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      }, 'schedule_tasks');
+      // 載穀呼叫介面已隱藏，停止背景監聽 grain_pickup_requests 以節省讀取額度
+      cachedSnapshot.pickups = [];
       sub('team_vehicles', 'vehicles', (a, b) => String(a.displayName || '').localeCompare(String(b.displayName || '')));
       sub('users', 'users', (a, b) => String(a.role || '').localeCompare(String(b.role || '')));
     } catch (err) {

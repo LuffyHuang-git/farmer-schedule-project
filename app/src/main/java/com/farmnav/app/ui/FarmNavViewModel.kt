@@ -30,7 +30,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -86,14 +90,23 @@ class FarmNavViewModel(
     private val landownersFlow = repository.observeLandowners()
     private val fieldsFlow = repository.observeFields()
     private val vehiclesFlow = repository.observeVehicles()
-    private val activePickupsFlow = repository.observeActivePickups()
+    // 載穀呼叫介面已隱藏，停止背景監聽 grain_pickup_requests 以節省 Firestore 讀取額度
+    private val activePickupsFlow: Flow<List<com.farmnav.app.data.model.GrainPickupRequest>> = flowOf(emptyList())
     private val authSessionFlow = repository.observeAuthSession()
     private val voiceEnabledFlow = repository.observeVoiceAlertEnabled()
     private val syncStatusFlow = repository.observeSyncStatus()
+    private val todayDateStr = LocalDate.now().toString()
+    // 共用今日排程監聽，避免 selectedDate == 今天時對同一天重複建立 2 條 Firestore 監聽
+    private val todayTasksFlow = repository.observeTasksByDate(todayDateStr)
+        .shareIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            replay = 1
+        )
     private val tasksForSelectedDateFlow = _selectedDate.flatMapLatest { date ->
-        repository.observeTasksByDate(date.toString())
+        val dateStr = date.toString()
+        if (dateStr == todayDateStr) todayTasksFlow else repository.observeTasksByDate(dateStr)
     }
-    private val todayTasksFlow = repository.observeTasksByDate(LocalDate.now().toString())
 
     val uiState: StateFlow<FarmUiState> = combine(
         combine(groupsFlow, landownersFlow, fieldsFlow, tasksForSelectedDateFlow, todayTasksFlow) { groups, landowners, fields, tasks, todayTasks ->
@@ -192,37 +205,8 @@ class FarmNavViewModel(
         viewModelScope.launch {
             repository.seedTaiwanDemoDataIfEmpty(forceReset = false)
         }
-        // 開啟網頁同步且已登入時，每 3 秒自動從網頁後台拉取最新編輯與載穀呼叫
-        viewModelScope.launch {
-            while (isActive) {
-                val state = uiState.value
-                if (state.authSession != null && state.syncStatus.enabled) {
-                    repository.syncFromServerNow()
-                }
-                delay(3_000L)
-            }
-        }
-        // 監聽新的同組載穀呼叫，自動觸發免費內建中文語音播報（TTS）
-        viewModelScope.launch {
-            uiState.collect { state ->
-                if (state.authSession == null || !state.voiceAlertEnabled) return@collect
-                state.activePickups
-                    .filter { it.request.status == PickupStatus.WAITING }
-                    .forEach { banner ->
-                        val announceKey = "${banner.request.id}_${banner.request.urgency.name}"
-                        if (announcedPickupIds.add(announceKey)) {
-                            val groupText = banner.group?.name?.let { "$it，" } ?: ""
-                            val msg = if (banner.request.urgency == PickupUrgency.ALMOST_FULL) {
-                                "注意！${groupText}${banner.request.requesterVehicleName}在${banner.field.name}快滿了，請準備出發。"
-                            } else {
-                                "緊急通知！${groupText}${banner.request.requesterVehicleName}在${banner.field.name}已經滿了，請馬上前往接穀！"
-                            }
-                            voiceAnnouncer?.speak(msg)
-                        }
-                    }
-            }
-        }
-        // 現場司機自動開始作業：今日排程中任何待作業農地，只要在 120 公尺內停留滿 3 分鐘，即自動切為「作業中」
+        // 不再於背景永久訂閱 uiState，讓 App 退至背景超過 5 秒後自動暫停 Firestore 即時監聽，大幅節省讀取額度
+        // 現場司機自動開始作業：前景使用中若於今日待作業農地 120 公尺內停留滿 3 分鐘，即自動切為「作業中」
         viewModelScope.launch {
             while (isActive) {
                 evaluateAutoStartNearbyTasks()
@@ -347,7 +331,9 @@ class FarmNavViewModel(
         _statusMessage.value = null
     }
 
-    fun observeFieldById(fieldId: String): Flow<FieldPlot?> = repository.observeField(fieldId)
+    // 直接從已載入的 uiState.fields 讀取單筆農地，避免點進詳情／編輯頁時再額外建立 Firestore 監聽
+    fun observeFieldById(fieldId: String): Flow<FieldPlot?> =
+        uiState.map { state -> state.fields.firstOrNull { it.id == fieldId } }.distinctUntilChanged()
 
     fun observeFieldHistory(fieldId: String): Flow<List<ScheduleTask>> = repository.observeTasksByField(fieldId)
 

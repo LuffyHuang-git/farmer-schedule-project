@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.flowOf
 import coil.compose.AsyncImage
 import com.farmnav.app.data.model.ScheduleTask
 import com.farmnav.app.data.model.WorkType
@@ -82,7 +83,10 @@ fun FieldDetailScreen(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val field by viewModel.observeFieldById(fieldId).collectAsStateWithLifecycle(initialValue = null)
-    val history by viewModel.observeFieldHistory(fieldId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val historyFlow = remember(fieldId, isMaintainer) {
+        if (isMaintainer) viewModel.observeFieldHistory(fieldId) else flowOf(emptyList())
+    }
+    val history by historyFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showAddScheduleDialog by remember { mutableStateOf(false) }

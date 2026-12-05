@@ -11,10 +11,10 @@ service cloud.firestore {
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'MAINTAINER';
     }
 
-    // 帳號資料：所有登入成員可讀取；維護者可管理全部帳號，本人可建立自己初始設定
+    // 帳號資料：所有登入成員可讀取；本人優先短路放行（免額外讀取），維護者可管理全部帳號
     match /users/{uid} {
       allow read: if isSignedIn();
-      allow write: if isMaintainer() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if (isSignedIn() && request.auth.uid == uid) || isMaintainer();
     }
 
     // 作業群組、地主主檔、農地資料、現場照片：所有登入成員可讀；維護者可增刪改
@@ -50,10 +50,10 @@ service cloud.firestore {
       allow read, write: if isSignedIn();
     }
 
-    // 團隊車輛即時位置：所有登入成員可讀與回報自己車輛座標；維護者可管理全部車輛
+    // 團隊車輛即時位置：所有登入成員可讀與回報自己車輛座標（本人條件放左側短路，免觸發 isMaintainer 額外讀取）
     match /team_vehicles/{docId} {
       allow read: if isSignedIn();
-      allow create, update: if isMaintainer() || (isSignedIn() && docId == 'veh_' + request.auth.uid);
+      allow create, update: if (isSignedIn() && docId == 'veh_' + request.auth.uid) || isMaintainer();
       allow delete: if isMaintainer();
     }
   }
